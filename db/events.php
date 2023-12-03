@@ -29,5 +29,5 @@ $observers = [
         'eventname' => '\mod_workshop\event\assessable_uploaded',
         'callback' => '\workshopallocation_live\observer::assessable_uploaded',
         'internal' => true,
-    ]
+    ],
 ];
