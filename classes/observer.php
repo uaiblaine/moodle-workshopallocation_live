@@ -17,7 +17,7 @@
 /**
  * Definition of event observers.
  *
- * @copyright 2014-2017 Albert Gasset <albertgasset@fsfe.org>
+ * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package   workshopallocation_live
  */
@@ -33,7 +33,7 @@ require_once($CFG->dirroot . '/mod/workshop/allocation/random/lib.php');
 /**
  * Definition of event observers.
  *
- * @copyright 2014-2017 Albert Gasset <albertgasset@fsfe.org>
+ * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package   workshopallocation_live
  */
