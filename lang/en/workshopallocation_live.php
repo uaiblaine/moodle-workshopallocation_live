@@ -16,8 +16,8 @@
 
 /**
  * English translation.
- *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
+ * @package   workshopallocation_live
+ * @copyright 2014-2025 Albert Gasset <albertgasset@fsfe.org>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
