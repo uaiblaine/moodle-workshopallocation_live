@@ -4,7 +4,7 @@ All notable changes to this fork are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 1.3+uai.1 (2026122602) - unreleased
+## v1.4 (2026122603) - 2026-12-26
 
 First version of the fork, from version 1.3 (2023120300) of the original plugin.
 
@@ -19,7 +19,7 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
 - "Give everyone something to assess", for reviews counted per submission. Workshops set up with the original plugin
   have it on.
 - The settings page shows who has nothing to assess, who has more than configured and which submissions have no
-  reviewer.
+  reviewer. A teacher limited to their own groups sees only those, and nobody through a group that hides its members.
 - A privacy provider. Without one, Moodle listed the plugin as not compliant with its privacy API.
 - Help for "Enable live allocation", and a Brazilian Portuguese translation.
 - PHPUnit and Behat tests, mutation gates and continuous integration.
