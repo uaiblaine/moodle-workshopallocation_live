@@ -30,6 +30,15 @@ require_once($CFG->dirroot . '/mod/workshop/locallib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class live_allocation {
+    /** @var int Seconds during which another run would find the same as the last one, unless somebody submits. */
+    private const RECENT = 10;
+
+    /** @var int Seconds by which the clocks of two web nodes may differ. */
+    private const CLOCKS = 5;
+
+    /** @var int Seconds after which a lock whose process died is free again, on a site that keeps its locks in a table. */
+    private const LOCK_LIFETIME = 10 * MINSECS;
+
     /**
      * Allocates what is missing in a workshop, and queues the notifications.
      *
@@ -51,7 +60,8 @@ class live_allocation {
             return true;
         }
 
-        $lock = \core\lock\lock_config::get_lock_factory('workshopallocation_live')->get_lock("workshop_$workshopid", $timeout);
+        $lock = \core\lock\lock_config::get_lock_factory('workshopallocation_live')
+            ->get_lock("workshop_$workshopid", $timeout, self::LOCK_LIFETIME);
         if (!$lock) {
             return false;
         }
@@ -76,6 +86,31 @@ class live_allocation {
             $lock->release();
         }
         return true;
+    }
+
+    /**
+     * Tells whether the last run is recent and had every submission before it.
+     *
+     * It spares the page that asks again a run that writes and reads the whole workshop for the same answer. Only the
+     * page asks: what this does not see, such as a new member of a group, is for the tasks, which always run.
+     *
+     * @param int $workshopid The workshop instance id.
+     * @return bool
+     */
+    public static function has_just_run(int $workshopid): bool {
+        global $DB;
+
+        $last = (int) $DB->get_field(configuration::TABLE, 'timeallocated', ['workshopid' => $workshopid]);
+        if ($last <= \core\di::get(\core\clock::class)->time() - self::RECENT) {
+            return false;
+        }
+        // One from the same second may have arrived after the run read the others, and the time of each comes from the
+        // web node it was sent to.
+        return !$DB->record_exists_select(
+            'workshop_submissions',
+            'workshopid = :workshopid AND example = 0 AND timecreated >= :last',
+            ['workshopid' => $workshopid, 'last' => $last - self::CLOCKS]
+        );
     }
 
     /**

@@ -26,7 +26,7 @@ use core\lock\lock;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class test_lock_factory implements \core\lock\lock_factory {
-    /** @var \Closure|null Receives the resource and the timeout of each lock of the plugin; false refuses it. */
+    /** @var \Closure|null Receives the resource, the timeout and the lifetime of each lock of the plugin; false refuses it. */
     public static ?\Closure $answer = null;
 
     /** @var array The plugin's locks held now, by resource. */
@@ -62,7 +62,7 @@ class test_lock_factory implements \core\lock\lock_factory {
     #[\Override]
     public function get_lock($resource, $timeout, $maxlifetime = 86400) {
         if ($this->type === 'workshopallocation_live') {
-            if (self::$answer && (self::$answer)($resource, $timeout) === false) {
+            if (self::$answer && (self::$answer)($resource, $timeout, $maxlifetime) === false) {
                 return false;
             }
             self::$held[$resource] = true;

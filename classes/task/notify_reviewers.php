@@ -114,13 +114,21 @@ class notify_reviewers extends \core\task\adhoc_task {
      * @param \stdClass $user The user record.
      */
     private function notify(\workshop $workshop, \stdClass $user): void {
+        // An access restriction of another plugin may look at the current user instead of the one it is asked about.
+        \core\cron::setup_user($user, $workshop->course);
         if (
             !is_enrolled($workshop->context, $user, '', true)
             || !\core_availability\info_module::is_user_visible($workshop->cm->id, $user->id, false)
         ) {
             return;
         }
-        \core\cron::setup_user($user, $workshop->course);
+        // Core's answer about the activity leaves the course out.
+        if (
+            !$workshop->course->visible
+            && !has_capability('moodle/course:viewhiddencourses', $workshop->context->get_course_context(), $user)
+        ) {
+            return;
+        }
         $participant = new participant($workshop, $user->id);
         if (!$participant->pending || in_array($participant->state, [participant::NOTHING, participant::CLOSED], true)) {
             return;

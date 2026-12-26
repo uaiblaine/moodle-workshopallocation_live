@@ -20,6 +20,9 @@ use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
 use workshopallocation_live\fixtures\live_workshop;
 use workshopallocation_live\fixtures\test_lock_factory;
+use workshopallocation_live\local\configuration;
+use workshopallocation_live\local\live_allocation;
+use workshopallocation_live\local\participant;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -37,6 +40,7 @@ require_once(__DIR__ . '/../fixtures/test_lock_factory.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(find_work::class)]
+#[CoversClass(live_allocation::class)]
 final class find_work_test extends \advanced_testcase {
     use live_workshop;
 
@@ -103,13 +107,87 @@ final class find_work_test extends \advanced_testcase {
         $student = $this->create_students($workshop, 1)[0];
         $this->submit($workshop, $student);
         $CFG->lock_factory = '\\' . test_lock_factory::class;
-        test_lock_factory::$answer = function (string $resource, int $timeout): bool {
+        test_lock_factory::$answer = function (string $resource, int $timeout, int $lifetime): bool {
             $this->assertLessThanOrEqual(10, $timeout);
-            return false;
+            // A process that dies must not hold anybody for the day that is core's default.
+            $this->assertLessThanOrEqual(HOURSECS, $lifetime);
+            return !str_starts_with($resource, 'workshop_');
         };
         $response = $this->call($workshop, $student);
         $this->assertFalse($response['error']);
         $this->assertSame(['searching', true], [$response['data']['state'], $response['data']['searching']]);
+        $this->assertSame([], test_lock_factory::$held);
+    }
+
+    /**
+     * While one request of a person waits for the workshop, another one of the same person is answered at once.
+     */
+    public function test_one_request_at_a_time_for_each_person(): void {
+        global $CFG;
+
+        $workshop = $this->create_live_workshop();
+        [$one, $two] = $this->create_students($workshop, 2);
+        $this->submit($workshop, $one);
+        $this->submit($workshop, $two);
+        $CFG->lock_factory = '\\' . test_lock_factory::class;
+        $asked = [];
+        $busy = "user_$one->id";
+        test_lock_factory::$answer = function (string $resource, int $timeout) use (&$asked, $busy): bool {
+            $asked[$resource] = $timeout;
+            return $resource !== $busy;
+        };
+        $response = $this->call($workshop, $one);
+        $this->assertFalse($response['error']);
+        $this->assertSame(['searching', true], [$response['data']['state'], $response['data']['searching']]);
+        $this->assertSame([$busy => 0], $asked);
+        $this->assertSame([], $this->allocations($workshop));
+
+        // Somebody else is not held back, nor is the same person afterwards.
+        $this->assertSame('assess', $this->call($workshop, $two)['data']['state']);
+        $this->assertSame([], test_lock_factory::$held);
+        $this->assertSame('assess', $this->call($workshop, $one)['data']['state']);
+    }
+
+    /**
+     * Asking again does not repeat an allocation that has just seen every submission.
+     */
+    public function test_nothing_new_is_not_looked_for_again(): void {
+        global $CFG, $DB;
+
+        $clock = $this->mock_clock_with_frozen(time() + HOURSECS);
+        $workshop = $this->create_live_workshop();
+        [$one, $two] = $this->create_students($workshop, 2);
+        // Core dates a submission by the clock of the machine that receives it.
+        $submit = function (\stdClass $student, int $behind) use ($workshop, $clock, $DB): void {
+            $id = $this->submit($workshop, $student);
+            $DB->set_field('workshop_submissions', 'timecreated', $clock->time() - $behind, ['id' => $id]);
+        };
+        $CFG->lock_factory = '\\' . test_lock_factory::class;
+        $runs = 0;
+        test_lock_factory::$answer = function (string $resource) use (&$runs): bool {
+            $runs += str_starts_with($resource, 'workshop_') ? 1 : 0;
+            return true;
+        };
+        $asks = function (\stdClass $student) use ($workshop, &$runs): array {
+            $runs = 0;
+            $data = $this->call($workshop, $student)['data'];
+            return [$runs, $data['state'], $data['searching']];
+        };
+
+        // The settings were saved, and the workshop allocated, in the same second as this submission.
+        $submit($one, 0);
+        $this->assertSame([1, 'waiting', false], $asks($one));
+        $clock->bump(6);
+        $this->assertSame([1, 'waiting', false], $asks($one));
+        $clock->bump(9);
+        $this->assertSame([0, 'waiting', false], $asks($one));
+        $clock->bump(1);
+        $this->assertSame([1, 'waiting', false], $asks($one));
+
+        // A new submission is something new, however recent the last allocation is, from a machine that is behind too.
+        $submit($two, 5);
+        $this->assertSame([1, 'assess', false], $asks($one));
+        $this->assertTrue($DB->record_exists('workshop_assessments', ['reviewerid' => $two->id]));
     }
 
     /**
@@ -126,6 +204,35 @@ final class find_work_test extends \advanced_testcase {
 
         $this->assertSame('assess', $this->call($workshop, $one)['data']['state']);
         $this->assertSame('nothing', $this->call($workshop, $idle)['data']['state']);
+
+        // Two reviews each, and only one of them has arrived.
+        configuration::save($workshop->id, (object) ['enabled' => 1, 'numofreviews' => 2, 'numper' => 2]);
+        $this->assertSame(1, (new participant($workshop, $one->id))->missing);
+        $this->assertSame('assess', $this->call($workshop, $one)['data']['state']);
+        configuration::save($workshop->id, (object) ['enabled' => 0, 'numofreviews' => 2, 'numper' => 2]);
+        $this->assertSame('nothing', $this->call($workshop, $one)['data']['state']);
+    }
+
+    /**
+     * People outside a course do not learn which of its activities is a workshop.
+     */
+    public function test_the_kind_of_activity_is_not_told_outside_the_course(): void {
+        $workshop = $this->create_live_workshop();
+        $student = $this->create_students($workshop, 1)[0];
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $workshop->course->id]);
+        $answer = function (int $cmid, \stdClass $user): string {
+            $this->setUser($user);
+            $_POST['sesskey'] = sesskey();
+            return external_api::call_external_function(
+                'workshopallocation_live_find_work',
+                ['cmid' => $cmid],
+                true
+            )['exception']->errorcode;
+        };
+        $outsider = $this->getDataGenerator()->create_user();
+        $this->assertSame('requireloginerror', $answer($workshop->cm->id, $outsider));
+        $this->assertSame('requireloginerror', $answer($page->cmid, $outsider));
+        $this->assertSame('invalidcoursemoduleid', $answer($page->cmid, $student));
     }
 
     /**

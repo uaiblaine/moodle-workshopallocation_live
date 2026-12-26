@@ -17,6 +17,7 @@
 namespace workshopallocation_live\task;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use workshopallocation_live\fixtures\current_user_condition;
 use workshopallocation_live\fixtures\live_workshop;
 use workshopallocation_live\fixtures\test_lock_factory;
 use workshopallocation_live\local\configuration;
@@ -26,6 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/mod/workshop/locallib.php');
 require_once($CFG->dirroot . '/mod/workshop/allocation/random/lib.php');
+require_once(__DIR__ . '/../fixtures/current_user_condition.php');
 require_once(__DIR__ . '/../fixtures/live_workshop.php');
 require_once(__DIR__ . '/../fixtures/test_lock_factory.php');
 
@@ -256,6 +258,51 @@ final class tasks_test extends \advanced_testcase {
             $DB->set_field('workshop', $field, $value, ['id' => $workshop->id]);
             $this->assertSame([], $this->sent());
         }
+    }
+
+    /**
+     * While the course is hidden, only those who can open it are told whose work they received.
+     */
+    public function test_hidden_course_is_not_notified(): void {
+        $workshop = $this->create_live_workshop();
+        [$student, $assistant] = $students = $this->create_students($workshop, 2);
+        $context = \core\context\course::instance($workshop->course->id);
+        $role = $this->getDataGenerator()->create_role();
+        assign_capability('moodle/course:viewhiddencourses', CAP_ALLOW, $role, $context);
+        role_assign($role, $assistant->id, $context);
+        $this->submit_in_turn($workshop, $students);
+        $this->assertCount(2, $this->allocations($workshop));
+
+        course_change_visibility($workshop->course->id, false);
+        // What core answers about the activity says nothing about the course.
+        $this->assertTrue(\core_availability\info_module::is_user_visible($workshop->cm->id, $student->id));
+        $this->assertSame([(int) $assistant->id], array_map('intval', array_keys($this->sent())));
+    }
+
+    /**
+     * What each person may open is asked in their own name, and nobody stays as the current user.
+     */
+    public function test_each_person_is_checked_as_themselves(): void {
+        global $DB, $USER;
+
+        current_user_condition::install();
+        $workshop = $this->create_live_workshop();
+        $students = $this->create_students($workshop, 3);
+        foreach ($students as $student) {
+            $this->submit($workshop, $student);
+        }
+        $this->run_allocations();
+        $DB->set_field('course_modules', 'availability', current_user_condition::json(), ['id' => $workshop->cm->id]);
+        rebuild_course_cache($workshop->course->id, true);
+        $this->assertFalse(\core_availability\info_module::is_user_visible($workshop->cm->id, $students[0]->id));
+
+        [$task] = array_values(\core\task\manager::get_adhoc_tasks(notify_reviewers::class));
+        $this->assertEqualsCanonicalizing(array_column($students, 'id'), $task->get_custom_data()->reviewerids);
+        $sink = $this->redirectMessages();
+        $task->execute();
+        $this->assertCount(3, $sink->get_messages_by_component('workshopallocation_live'));
+        $sink->close();
+        $this->assertEquals(get_admin()->id, $USER->id);
     }
 
     /**

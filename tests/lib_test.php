@@ -17,6 +17,7 @@
 namespace workshopallocation_live;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use workshopallocation_live\fixtures\live_workshop;
 use workshopallocation_live\local\configuration;
 
@@ -130,6 +131,32 @@ final class lib_test extends \advanced_testcase {
         ];
         $this->assertSame([0, $settings], $this->stored($workshop));
         $this->assertSame(1, $DB->count_records(configuration::TABLE));
+    }
+
+    /**
+     * The option about groups is stored only from a form that offers it.
+     *
+     * @param int $groupmode The group mode of the workshop.
+     * @param bool $stored What is stored when the option is posted.
+     */
+    #[DataProvider('group_modes_provider')]
+    public function test_the_option_about_groups_is_stored_only_when_offered(int $groupmode, bool $stored): void {
+        $workshop = $this->create_live_workshop(['groupmode' => $groupmode]);
+        $this->open_page($workshop, ['enabled' => 1, 'numofreviews' => 1, 'numper' => 2, 'excludesamegroup' => 1]);
+        $this->assertSame($stored, $this->stored($workshop)[1]['excludesamegroup']);
+    }
+
+    /**
+     * Data for {@see self::test_the_option_about_groups_is_stored_only_when_offered()}.
+     *
+     * @return array
+     */
+    public static function group_modes_provider(): array {
+        return [
+            'no groups' => [NOGROUPS, false],
+            'separate groups' => [SEPARATEGROUPS, false],
+            'visible groups' => [VISIBLEGROUPS, true],
+        ];
     }
 
     /**
