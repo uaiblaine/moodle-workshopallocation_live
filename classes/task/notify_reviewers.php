@@ -65,7 +65,11 @@ class notify_reviewers extends \core\task\adhoc_task {
             return;
         }
         $workshop = live_allocation::load($data->workshopid);
-        [$insql, $params] = $DB->get_in_or_equal($data->reviewerids);
+        $reviewerids = array_diff($data->reviewerids, $this->told_by_a_later_task($data->workshopid));
+        if (!$reviewerids) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($reviewerids);
         $users = $DB->get_records_select('user', "id $insql AND deleted = 0 AND suspended = 0", $params);
         foreach ($users as $user) {
             // One person who cannot be told must not make the task run again for the others.
@@ -76,6 +80,31 @@ class notify_reviewers extends \core\task\adhoc_task {
             }
         }
         \core\cron::setup_user();
+    }
+
+    /**
+     * Lists the people that a later task of the same workshop is going to notify.
+     *
+     * A notification says what there is to assess when it is sent. With two allocations before cron runs, both
+     * would say the same.
+     *
+     * @param int $workshopid The workshop instance id.
+     * @return array User ids.
+     */
+    private function told_by_a_later_task(int $workshopid): array {
+        global $DB;
+
+        $later = $DB->get_fieldset_select(
+            'task_adhoc',
+            'customdata',
+            'classname = :classname AND id > :id AND attemptsavailable > 0 AND ' . $DB->sql_like('customdata', ':workshop'),
+            [
+                'classname' => '\\' . self::class,
+                'id' => (int) $this->get_id(),
+                'workshop' => '{"workshopid":' . $workshopid . ',%',
+            ]
+        );
+        return array_merge([], ...array_map(fn($data) => json_decode($data)->reviewerids, $later));
     }
 
     /**
