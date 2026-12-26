@@ -1,0 +1,43 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Live allocation
+summary: A Workshop allocation method that gives participants work to assess as soon as they submit their own.
+description: |
+  Live allocation is a submission allocation method for Moodle's Workshop activity. Core's methods need the
+  submissions to be there first. With this one, the submission and the assessment phases run together: each
+  participant submits when ready, sees at once whose work to assess, and is notified when something arrives later.
+
+  - **On the page of the submission**, participants see what to assess and until when, or why there is nothing yet.
+  - **A notification** goes to whoever receives something to assess, also to those who were waiting.
+  - **Reviews counted per reviewer or per submission**, with groups, groupings, access restrictions and
+    self-assessment respected.
+  - **Several submissions at the same moment** never give a participant more reviews than configured, on any number
+    of web servers. With 5,000 participants, one more submission takes about 0.05 seconds of processing.
+
+  The allocation runs after each submission, when the settings are saved, when the assessment phase starts, when a
+  submission is deleted and every 15 minutes. Teachers enable it in each workshop; there is no site configuration.
+
+  Requires Moodle 5.3 and core's random allocation method (`workshopallocation_random`). It defines no capability:
+  the settings page asks for `mod/workshop:allocate`, as the other methods do. Cron is needed for the notifications.
+
+  Personal data: none of its own. One table, `workshopallocation_live`, keeps the settings of each workshop and when
+  the last allocation ran, and goes with the workshop. The allocations are assessments of the Workshop activity.
+  Course backups do not include the settings, since core offers no way to back up allocation methods.
+
+  This is a fork, for Moodle 5.3, of the plugin written by Albert Gasset.
+labels:
+  - fully-free
+links:
+  docs: https://github.com/uaiblaine/moodle-workshopallocation_live#readme
+  issues: https://github.com/uaiblaine/moodle-workshopallocation_live/issues
+  changelog: https://github.com/uaiblaine/moodle-workshopallocation_live/blob/HEAD/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-work-to-assess.png
+    caption: "Right after submitting, participants see on the same page whose work to assess and until when"
+  - path: docs/screenshots/camp/02-nothing-yet.png
+    caption: "The first one to submit is told that there is nothing to assess yet, and that a notification will come"
+  - path: docs/screenshots/camp/03-notification.png
+    caption: "Whoever receives something to assess gets a Moodle notification, also those who were waiting"
+  - path: docs/screenshots/camp/04-settings.png
+    caption: "Teachers enable live allocation in each workshop and choose how many reviews each participant makes"

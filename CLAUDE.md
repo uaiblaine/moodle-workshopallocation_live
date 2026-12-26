@@ -22,8 +22,10 @@ This is a **fork** of Albert Gasset's plugin, from its 1.3 (2023120300, commit `
 repository is not on GitHub under a name we found; new versions show up in the plugins directory
 (https://moodle.org/plugins/workshopallocation_live). Compare a new one with `4ba2a34`, not with our
 head. Keep his `@copyright` on the files that came from him. Releases are named `<upstream
-release>+uai.<N>`; `$plugin->version` is date-based and above upstream's. Forks are never on the CAMP
-registry, and the directory entry of this component is his: we do not publish there.
+release>+uai.<N>`; `$plugin->version` is date-based and above upstream's. The directory entry of this
+component is his: we do not publish there. Forks are never on the CAMP registry either: the listing
+(`.camp/listing.yml`) and its screenshots follow the CAMP format on the owner's request, and
+`camp-release.yml`, which would publish on a tag, is left out on purpose.
 
 ## Agent orchestration budget (fleet rule, repeated here on purpose)
 
@@ -138,6 +140,8 @@ classes/local/configuration.php      reads and writes the table; is_live()
 - What PHPUnit cannot show (two processes at once) was run on the mini cluster: participants submitting through both
   web nodes at the same moment, also with a lock factory that grants everything.
 - Mutation gates: `mutations/gates.conf`.
+- Screenshots: `mdl shots moodle-workshopallocation_live` on m503, from `docs/screenshots/shots.json`. They use the
+  demo course WSLIVE-DEMO there (users `wslive_*`, deadline 30 June 2027): do not delete it.
 
 ## When in doubt
 

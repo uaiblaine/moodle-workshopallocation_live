@@ -11,6 +11,8 @@ random, or Moodle does it once, after the submissions deadline. With live alloca
 assessment phases run together. Each participant submits when ready, sees at once whose work to assess, and is
 notified when something arrives later.
 
+![The page of a participant's own submission right after saving: a panel at the top says that the work was saved, names the submission to assess with its deadline, and has the button Assess now](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/01-work-to-assess.png)
+
 This is a fork of Albert Gasset's plugin, kept for Moodle 5.3. See "Credits" below.
 
 
@@ -39,6 +41,8 @@ Usage
 2. Open **Submissions allocation**, choose **Live allocation**, tick **Enable live allocation** and save.
 3. Switch the workshop to the **Assessment phase**, and ask the participants to submit.
 
+![The Submissions allocation page of a workshop with the method Live allocation chosen: Enable live allocation is ticked, and Number of reviews is 1 per reviewer](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/04-settings.png)
+
 The other options of the page:
 
 - **Number of reviews**, counted in one of two ways:
@@ -57,9 +61,18 @@ What participants see:
 - After saving their work they stay on the page of their submission, which looks for something to assess and
   shows the result: the submission to assess with a button, that there is nothing yet, that the assessment has
   not opened, or that its deadline has passed.
+
+  ![The same page for the first participant to submit: there is nothing to assess yet, and a notification will come](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/02-nothing-yet.png)
+
 - Whoever receives something to assess gets a Moodle notification, by the bell and by email unless they change
   their preferences. This includes those who were waiting since earlier.
+
+  ![The notifications menu of a participant, with one notification for a workshop with two submissions to assess and one that names the submission of another workshop](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/03-notification.png)
+
 - Only participants who have already submitted receive something to assess. The first one waits for the second.
+- When there are several to assess, the panel says how many there are and how many are still to come.
+
+  <img src="https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/several-phone.png" width="300" alt="The panel on a phone, in a workshop with three reviews per participant: two submissions to assess, one still to come, and the button Assess now">
 
 When the allocation runs:
 
