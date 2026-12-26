@@ -1,0 +1,76 @@
+[
+  {
+    "name": "work-to-assess",
+    "user": "wslive_carla",
+    "theme": "boost",
+    "url": "/mod/workshop/submission.php?cmid=988",
+    "viewport": "1280x800",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ],
+    "caption": "Right after submitting, participants see on the same page whose work to assess and until when",
+    "camp": true
+  },
+  {
+    "name": "nothing-yet",
+    "user": "wslive_diego",
+    "theme": "boost",
+    "url": "/mod/workshop/submission.php?cmid=989",
+    "viewport": "1280x800",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ],
+    "caption": "The first one to submit is told that there is nothing to assess yet, and that a notification will come",
+    "camp": true
+  },
+  {
+    "name": "notification",
+    "user": "wslive_carla",
+    "theme": "boost",
+    "url": "/mod/workshop/view.php?id=988",
+    "viewport": "1280x800",
+    "actions": [
+      {
+        "wait": 2500
+      },
+      {
+        "click": "[data-region='popover-region'].popover-region-notifications .popover-region-toggle"
+      },
+      {
+        "wait": 2500
+      }
+    ],
+    "caption": "Whoever receives something to assess gets a Moodle notification, also those who were waiting",
+    "camp": true
+  },
+  {
+    "name": "settings",
+    "user": "wslive_teacher",
+    "theme": "boost",
+    "url": "/mod/workshop/allocation.php?cmid=988&method=live",
+    "viewport": "1280x800",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ],
+    "caption": "Teachers enable live allocation in each workshop and choose how many reviews each participant makes",
+    "camp": true
+  },
+  {
+    "name": "several-phone",
+    "user": "wslive_ana",
+    "theme": "boost",
+    "url": "/mod/workshop/submission.php?cmid=990",
+    "viewport": "390x844",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ]
+  }
+]
