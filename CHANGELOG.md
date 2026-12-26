@@ -11,7 +11,8 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
 ### Added
 
 - Support for Moodle 5.3, which is now the only version supported.
-- After submitting, participants see on the same page what to assess, or why there is nothing yet.
+- After submitting, participants see on the same page what to assess, or why there is nothing yet. A theme can style
+  each part of that panel by its name (`data-region`) and by the state of the panel (`data-state`).
 - Participants are notified when they receive something to assess.
 - The allocation also runs when the settings are saved, when the assessment phase starts, when a submission is
   deleted, and every 15 minutes for whoever is still waiting.
