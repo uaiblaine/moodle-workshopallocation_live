@@ -201,6 +201,33 @@ final class tasks_test extends \advanced_testcase {
     }
 
     /**
+     * Two allocations before the notifications go out make one notification, with everything received.
+     */
+    public function test_two_allocations_make_one_notification(): void {
+        $workshop = $this->create_live_workshop([], ['numofreviews' => 2]);
+        $other = $this->create_live_workshop();
+        [$one, $two, $three] = $students = $this->create_students($workshop, 3);
+        $this->submit_in_turn($workshop, $students);
+        // A later notification of another workshop says nothing about this one.
+        $this->getDataGenerator()->enrol_user($three->id, $other->course->id, 'student');
+        $this->submit_in_turn($other, [$three, ...$this->create_students($other, 1)]);
+        $this->assertCount(3, \core\task\manager::get_adhoc_tasks(notify_reviewers::class));
+
+        $sink = $this->redirectMessages();
+        $this->runAdhocTasks(notify_reviewers::class);
+        $subjects = [];
+        foreach ($sink->get_messages_by_component('workshopallocation_live') as $message) {
+            $subjects[$message->useridto][] = $message->subject;
+        }
+        $sink->close();
+        $both = "You have 2 submissions to assess: $workshop->name";
+        $this->assertSame([$both], $subjects[$one->id]);
+        $this->assertSame([$both], $subjects[$two->id]);
+        $this->assertCount(2, $subjects[$three->id]);
+        $this->assertContains($both, $subjects[$three->id]);
+    }
+
+    /**
      * Nobody is told about something they already assessed, cannot open or can no longer assess.
      */
     public function test_out_of_date_notifications_are_not_sent(): void {

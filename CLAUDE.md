@@ -126,6 +126,8 @@ classes/local/configuration.php      reads and writes the table; is_live()
 - **A removal by hand is not remembered**: core raises no event for it, so the next run may give the pair back. The
   README and the help say it. Remembering it needs a table of people, and with it a real privacy provider.
 - **Notifications are decided again when they are sent** (`participant::state`), since minutes may have passed.
+  Who is also in a later queued task of the workshop is left to it, or both would say the same. Never skip people
+  because they have a newer assessment instead: a teacher's own allocation queues no notification.
 - **Core backs up no `workshopallocation` subplugin** (`backup_workshop_stepslib.php` adds the form and
   evaluation ones only), so a copy of a workshop loses these settings. The README says it.
 - Three columns of the table are upstream's and unused; keep them, or a later sync conflicts.
