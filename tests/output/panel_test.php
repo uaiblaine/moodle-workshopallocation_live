@@ -211,6 +211,30 @@ final class panel_test extends \advanced_testcase {
     }
 
     /**
+     * A theme finds the state on the panel, and each text by the name of its part.
+     */
+    public function test_a_theme_finds_the_parts(): void {
+        $workshop = $this->create_live_workshop(['assessmentend' => time() + 3600]);
+        [$one, $two] = $this->create_students($workshop, 2);
+        $this->submit_in_turn($workshop, [$one, $two]);
+        [$html] = $this->page($workshop, $one);
+        $panel = new panel(new participant($workshop, $one->id));
+        $texts = $panel->export_for_template(new \core_renderer(new \moodle_page(), RENDERER_TARGET_GENERAL));
+
+        $document = new \DOMDocument();
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        $xpath = new \DOMXPath($document);
+        foreach (['saved', 'label', 'title', 'description'] as $part) {
+            $this->assertNotSame('', $texts[$part], $part);
+            $found = $xpath->query(
+                '//*[@data-region="workshopallocation_live-panel"][@data-state="assess"]//*[@data-region="' . $part . '"]'
+            );
+            $this->assertCount(1, $found, $part);
+            $this->assertSame($texts[$part], trim($found->item(0)->textContent), $part);
+        }
+    }
+
+    /**
      * Titles are text, whatever their author wrote.
      */
     public function test_titles_are_escaped_once(): void {

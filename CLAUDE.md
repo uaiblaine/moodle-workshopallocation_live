@@ -126,6 +126,10 @@ classes/local/configuration.php      reads and writes the table; is_live()
 - **Who left does not count as a reviewer** (`roster::reviewers_who_left()`): no active enrolment or a suspended account,
   and only what they had not assessed. Core counts them.
 - **`overview` filters by the teacher's own groups in separate groups mode**, as `\workshop::check_group_membership()`.
+- **The names in the panel are a contract with `theme_dimensions`**: its stylesheet finds the panel by `data-state` and
+  the parts by `data-region` (`saved`, `label`, `title`, `description`), and its CI does not install this plugin, so a
+  rename breaks the look with no red test there. `panel_test::test_a_theme_finds_the_parts` holds them. The plugin keeps
+  core's markup, for the other themes.
 - **"One review per submission" does not mean one per person.** "Per reviewer" is the option for that, and the
   default of the form.
 - **The task is queued once per workshop.** A task already running may have read the submissions before the one that

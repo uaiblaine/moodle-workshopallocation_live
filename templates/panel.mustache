@@ -21,6 +21,8 @@
 
     The script moves it to the top of the page and replaces the region "content", which screen readers announce.
 
+    Themes style the panel by the data-state of its root and the data-region of its parts: keep the names.
+
     Context variables required for this template:
     * cmid - course module id of the workshop
     * saved - when the participant submitted
@@ -40,7 +42,7 @@
     }
 }}
 <div class="card mb-4" data-region="workshopallocation_live-panel" data-cmid="{{cmid}}" data-state="{{state}}">
-    <div class="card-header bg-transparent">
+    <div class="card-header bg-transparent" data-region="saved">
         {{#pix}}i/valid, core{{/pix}}{{saved}}
     </div>
     <div class="card-body" data-region="content" aria-live="polite" aria-atomic="true">

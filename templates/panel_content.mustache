@@ -19,6 +19,8 @@
 
     The part of the panel that changes when the search ends.
 
+    Themes style the parts by their data-region (label, title, description): keep the names.
+
     Context variables required for this template:
     * searching - whether the page is looking for something to assess
     * label - short text above the title
@@ -39,12 +41,12 @@
 }}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
     <div>
-        <p class="small text-muted mb-1">
+        <p class="small text-muted mb-1" data-region="label">
             {{#searching}}<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>{{/searching}}
             {{label}}
         </p>
-        <p class="h5 mb-1">{{title}}</p>
-        <p class="mb-0">{{description}}</p>
+        <p class="h5 mb-1" data-region="title">{{title}}</p>
+        <p class="mb-0" data-region="description">{{description}}</p>
     </div>
     {{#button}}<a class="btn btn-primary" href="{{url}}">{{button}}</a>{{/button}}
 </div>
