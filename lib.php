@@ -15,35 +15,40 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Workshop allocator class.
+ * Live allocation method of the workshop activity.
  *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package   workshopallocation_live
+ * @package    workshopallocation_live
+ * @copyright  2014-2023 Albert Gasset <albertgasset@fsfe.org>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+use workshopallocation_live\local\configuration;
+use workshopallocation_live\settings_form;
 
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/mod/workshop/allocation/lib.php');
 
 /**
- * Workshop allocator class.
+ * Live allocator.
  *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package   workshopallocation_live
+ * This class only edits the settings: {@see \workshopallocation_live\local\live_allocation} allocates.
+ *
+ * @package    workshopallocation_live
+ * @copyright  2014-2023 Albert Gasset <albertgasset@fsfe.org>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class workshop_live_allocator implements workshop_allocator {
-    /** @var workshop $workshop */
+    /** @var workshop The workshop. */
     protected $workshop;
 
-    /** @var workshopallocation_live\settings_form $mform */
-    protected $mform;
+    /** @var settings_form|null The settings form, null when the workshop refuses late submissions. */
+    protected $mform = null;
 
     /**
-     * Initializes the allocator instance.
+     * Initialises the allocator.
      *
-     * @param workshop $workshop Workshop API object
+     * @param workshop $workshop The workshop.
      */
     public function __construct(workshop $workshop) {
         $this->workshop = $workshop;
@@ -52,59 +57,38 @@ class workshop_live_allocator implements workshop_allocator {
     /**
      * Prepares or processes the settings form.
      *
+     * The caller, mod/workshop/allocation.php, has already required mod/workshop:allocate.
+     *
      * @return workshop_allocation_result
      */
     public function init() {
-        global $PAGE, $DB;
+        global $PAGE;
 
         $result = new workshop_allocation_result($this);
-
-        $record = $DB->get_record('workshopallocation_live', ['workshopid' => $this->workshop->id]);
-        if (!$record) {
-            $record = new stdClass();
-            $record->workshopid = $this->workshop->id;
-            $record->enabled = false;
-            $record->settings = '{}';
+        $result->set_status(workshop_allocation_result::STATUS_VOID);
+        if (!$this->workshop->latesubmissions) {
+            return $result;
         }
 
-        $customdata = ['workshop' => $this->workshop];
-        $this->mform = new \workshopallocation_live\settings_form($PAGE->url, $customdata);
-
+        $this->mform = new settings_form($PAGE->url, ['workshop' => $this->workshop]);
         if ($this->mform->is_cancelled()) {
             redirect($this->workshop->view_url());
         } else if ($data = $this->mform->get_data()) {
-            $record->enabled = !empty($data->enabled);
-            $record->settings = json_encode([
-                'numofreviews' => $data->numofreviews,
-                'numper' => $data->numper,
-                'excludesamegroup' => !empty($data->excludesamegroup),
-                'addselfassessment' => !empty($data->addselfassessment),
-            ]);
-            if (isset($record->id)) {
-                $DB->update_record('workshopallocation_live', $record);
-            } else {
-                $DB->insert_record('workshopallocation_live', $record);
-            }
-            if ($record->enabled) {
-                $msg = get_string('resultenabled', 'workshopallocation_live');
-            } else {
-                $msg = get_string('resultdisabled', 'workshopallocation_live');
-            }
-            $result->set_status(workshop_allocation_result::STATUS_CONFIGURED, $msg);
-        } else {
-            $data = json_decode($record->settings);
-            $data->enabled = $record->enabled;
-            $this->mform->set_data($data);
-            $result->set_status(workshop_allocation_result::STATUS_VOID);
+            $message = configuration::save($this->workshop->id, $data) ? 'resultenabled' : 'resultdisabled';
+            $result->set_status(
+                workshop_allocation_result::STATUS_CONFIGURED,
+                get_string($message, 'workshopallocation_live')
+            );
+        } else if (configuration::exists($this->workshop->id)) {
+            $this->mform->set_data(configuration::form_data($this->workshop->id));
         }
-
         return $result;
     }
 
     /**
-     * Renders the settings form.
+     * Returns the settings form, or what to change in the workshop before using it.
      *
-     * @return string
+     * @return string HTML
      */
     public function ui() {
         global $PAGE;
@@ -112,23 +96,29 @@ class workshop_live_allocator implements workshop_allocator {
         $output = $PAGE->get_renderer('mod_workshop');
 
         $html = $output->container_start('live-allocator');
-        ob_start();
-        $this->mform->display();
-        $html .= ob_get_contents();
-        ob_end_clean();
+        if ($this->mform) {
+            $html .= $this->mform->render();
+        } else {
+            $message = get_string('latesubmissionsdisabled', 'workshopallocation_live', get_string('latesubmissions', 'workshop'));
+            $html .= $output->notification($message, \core\output\notification::NOTIFY_INFO, false);
+            if (has_capability('moodle/course:manageactivities', $this->workshop->context)) {
+                $url = new moodle_url('/course/modedit.php', ['update' => $this->workshop->cm->id, 'return' => 1]);
+                $html .= $output->action_link($url, get_string('workshopsettings', 'workshopallocation_live'));
+            }
+        }
         $html .= $output->container_end();
 
         return $html;
     }
 
     /**
-     * Deletes the settings related to a workshop instance.
+     * Deletes the settings of a workshop that is being deleted.
      *
-     * @param int $workshopid
+     * @param int $workshopid The workshop instance id.
      */
     public static function delete_instance($workshopid) {
         global $DB;
 
-        $DB->delete_records('workshopallocation_live', ['workshopid' => $workshopid]);
+        $DB->delete_records(configuration::TABLE, ['workshopid' => $workshopid]);
     }
 }
