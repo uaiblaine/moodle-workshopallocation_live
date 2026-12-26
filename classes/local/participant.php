@@ -115,7 +115,7 @@ class participant {
         if (($settings->numper ?? 0) == \workshop_random_allocator_setting::NUMPER_REVIEWER) {
             return $number;
         }
-        return $number && !empty($settings->atleastone) ? 1 : 0;
+        return $number && $settings->atleastone ? 1 : 0;
     }
 
     /**

@@ -12,6 +12,8 @@ description: |
   - **A notification** goes to whoever receives something to assess, also to those who were waiting.
   - **Reviews counted per reviewer or per submission**, with groups, groupings, access restrictions and
     self-assessment respected.
+  - **A summary for the teacher**: who has nothing to assess, who has more than configured, and which submissions have
+    no reviewer.
   - **Several submissions at the same moment** never give a participant more reviews than configured, on any number
     of web servers. With 5,000 participants, one more submission takes about 0.05 seconds of processing.
 
@@ -40,4 +42,4 @@ screenshots:
   - path: docs/screenshots/camp/03-notification.png
     caption: "Whoever receives something to assess gets a Moodle notification, also those who were waiting"
   - path: docs/screenshots/camp/04-settings.png
-    caption: "Teachers enable live allocation in each workshop and choose how many reviews each participant makes"
+    caption: "The teacher's page: who was left out, and how many reviews each participant makes"

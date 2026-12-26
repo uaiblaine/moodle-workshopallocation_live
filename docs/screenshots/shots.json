@@ -52,13 +52,13 @@
     "user": "wslive_teacher",
     "theme": "boost",
     "url": "/mod/workshop/allocation.php?cmid=988&method=live",
-    "viewport": "1280x800",
+    "viewport": "1280x900",
     "actions": [
       {
         "wait": 2500
       }
     ],
-    "caption": "Teachers enable live allocation in each workshop and choose how many reviews each participant makes",
+    "caption": "The teacher's page: who was left out, and how many reviews each participant makes",
     "camp": true
   },
   {

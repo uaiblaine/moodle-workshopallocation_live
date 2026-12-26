@@ -39,7 +39,10 @@ class roster {
     /** @var array The authors each reviewer assesses, author ids as keys, by reviewer id. Self-assessments excluded. */
     public array $assessing = [];
 
-    /** @var array The reviewers of each author, reviewer ids as keys, by author id. Self-assessments excluded. */
+    /**
+     * @var array The reviewers of each author, reviewer ids as keys, by author id. Self-assessments excluded, and
+     *      reviewers who left before they assessed: nobody would ever assess that submission.
+     */
     public array $assessedby = [];
 
     /** @var array Authors who already have a self-assessment, as keys. */
@@ -68,6 +71,7 @@ class roster {
         }
         $records->close();
 
+        $left = $this->reviewers_who_left();
         $records = $DB->get_recordset_sql(
             "SELECT a.reviewerid, s.authorid
                FROM {workshop_submissions} s
@@ -80,10 +84,40 @@ class roster {
                 $this->selfassessing[$record->authorid] = true;
             } else {
                 $this->assessing[$record->reviewerid][$record->authorid] = true;
-                $this->assessedby[$record->authorid][$record->reviewerid] = true;
+                if (!isset($left[$record->reviewerid][$record->authorid])) {
+                    $this->assessedby[$record->authorid][$record->reviewerid] = true;
+                }
             }
         }
         $records->close();
+    }
+
+    /**
+     * Lists the allocations of people who can no longer assess: they left the course, or their account is suspended.
+     *
+     * What they already assessed stays.
+     *
+     * @return array Author ids as keys, by reviewer id.
+     */
+    private function reviewers_who_left(): array {
+        global $DB;
+
+        [$enrolled, $params] = get_enrolled_sql($this->workshop->context, '', 0, true);
+        $records = $DB->get_recordset_sql(
+            "SELECT a.reviewerid, s.authorid
+               FROM {workshop_submissions} s
+               JOIN {workshop_assessments} a ON a.submissionid = s.id
+               JOIN {user} u ON u.id = a.reviewerid
+              WHERE s.workshopid = :workshopid AND s.example = 0 AND a.grade IS NULL
+                    AND (u.suspended = 1 OR u.id NOT IN ($enrolled))",
+            $params + ['workshopid' => $this->workshop->id]
+        );
+        $left = [];
+        foreach ($records as $record) {
+            $left[$record->reviewerid][$record->authorid] = true;
+        }
+        $records->close();
+        return $left;
     }
 
     /**
@@ -141,7 +175,8 @@ class roster {
      * Lists the participants who have submitted and hold a capability.
      *
      * The conditions are those of \workshop::get_users_with_capability(): an active enrolment, membership of the
-     * grouping of the workshop when it has one, and its access restrictions.
+     * grouping of the workshop when it has one, and its access restrictions. A suspended account is left out too,
+     * since nobody can use it to assess.
      *
      * @param string $capability The capability.
      * @return array User ids as keys.
@@ -154,7 +189,7 @@ class roster {
             return [];
         }
         $joins = $enrolled->joins;
-        $wheres = $enrolled->wheres;
+        $wheres = "$enrolled->wheres AND u.suspended = 0";
         $params = $enrolled->params + ['workshopid' => $this->workshop->id];
         if ($this->workshop->cm->groupingid) {
             $wheres .= ' AND EXISTS (SELECT 1
