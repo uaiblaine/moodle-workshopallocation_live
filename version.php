@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'workshopallocation_live';
-$plugin->version = 2026122602;
+$plugin->version = 2026122603;
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->dependencies = [
     'workshopallocation_random' => 2026100500,
 ];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '1.3+uai.1';
+$plugin->release = '1.4';

@@ -21,9 +21,10 @@ the mini cluster at `mod/workshop/allocation/live` (see `~/dev/moodle-dev/plugin
 This is a **fork** of Albert Gasset's plugin, from its 1.3 (2023120300, commit `4ba2a34`). Its
 repository is not on GitHub under a name we found; new versions show up in the plugins directory
 (https://moodle.org/plugins/workshopallocation_live). Compare a new one with `4ba2a34`, not with our
-head. Keep his `@copyright` on the files that came from him. Releases are named `<upstream
-release>+uai.<N>`; `$plugin->version` is date-based and above upstream's. The directory entry of this
-component is his: we do not publish there. Forks are never on the CAMP registry either: the listing
+head. Keep his `@copyright` on the files that came from him. Releases go on from his
+1.3 under the same numbering, the first one 1.4 (the owner's word, 2026-12-26), so a later release of
+his may carry the same number: tell them apart by `$plugin->version`, date-based and above his. The
+directory entry of this component is his: we do not publish there. Forks are never on the CAMP registry either: the listing
 (`.camp/listing.yml`) and its screenshots follow the CAMP format on the owner's request, and
 `camp-release.yml`, which would publish on a tag, is left out on purpose.
 
