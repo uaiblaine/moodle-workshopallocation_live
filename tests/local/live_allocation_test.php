@@ -161,6 +161,74 @@ final class live_allocation_test extends \advanced_testcase {
     }
 
     /**
+     * A workshop set up with the original plugin leaves nobody without work either.
+     */
+    public function test_settings_of_the_original_plugin(): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop();
+        $settings = ['numofreviews' => 1, 'numper' => 1, 'excludesamegroup' => false, 'addselfassessment' => false];
+        $DB->set_field(configuration::TABLE, 'settings', json_encode($settings), ['workshopid' => $workshop->id]);
+        $students = $this->create_students($workshop, 5);
+        $this->submit_in_turn($workshop, $students);
+        [$assesses, $assessedby] = $this->loads($workshop, $students);
+        $this->assertGreaterThanOrEqual(1, min($assesses));
+        $this->assertGreaterThanOrEqual(1, min($assessedby));
+
+        // The option can still be turned off.
+        configuration::save($workshop->id, (object) ($settings + ['enabled' => 1, 'atleastone' => 0]));
+        $this->assertFalse(configuration::gives_everyone_work($workshop->id));
+    }
+
+    /**
+     * Somebody who left before assessing does not count as a reviewer, and what others assessed stays.
+     *
+     * @param string $table Where the person is suspended.
+     * @param string $field The column that names the person.
+     * @param array $values The change.
+     */
+    #[DataProvider('left_provider')]
+    public function test_reviewers_who_left_are_replaced(string $table, string $field, array $values): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop([], self::PER_SUBMISSION);
+        [$pending, $assessed, $gone, $busy, $new] = $this->create_students($workshop, 5);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_workshop');
+        foreach ([$pending, $assessed, $gone, $busy] as $student) {
+            $submissions[$student->id] = $this->submit($workshop, $student);
+        }
+        $generator->create_assessment($submissions[$pending->id], $gone->id);
+        $generator->create_assessment($submissions[$assessed->id], $gone->id, ['grade' => 80]);
+        $generator->create_assessment($submissions[$busy->id], $pending->id);
+        foreach ($values as $column => $value) {
+            $DB->set_field($table, $column, $value, [$field => $gone->id]);
+        }
+
+        $this->submit_in_turn($workshop, [$new]);
+        $reviewers = fn($author) => array_column(
+            array_filter($workshop->get_allocations(), fn($row) => $row->authorid == $author->id),
+            'reviewerid'
+        );
+        $this->assertCount(2, $reviewers($pending));
+        $this->assertEquals([$gone->id], $reviewers($assessed));
+        $this->assertCount(1, $reviewers($busy));
+        $this->assertSame([], $reviewers($gone));
+    }
+
+    /**
+     * Data for {@see self::test_reviewers_who_left_are_replaced()}.
+     *
+     * @return array
+     */
+    public static function left_provider(): array {
+        return [
+            'suspended in the course' => ['user_enrolments', 'userid', ['status' => ENROL_USER_SUSPENDED]],
+            'enrolment ended' => ['user_enrolments', 'userid', ['timeend' => 1000]],
+            'suspended account' => ['user', 'id', ['suspended' => 1]],
+        ];
+    }
+
+    /**
      * A whole class allocated at once is shared evenly.
      *
      * @param int $numper How the reviews are counted.

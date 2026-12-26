@@ -15,7 +15,10 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
 - Participants are notified when they receive something to assess.
 - The allocation also runs when the settings are saved, when the assessment phase starts, when a submission is
   deleted, and every 15 minutes for whoever is still waiting.
-- "Give everyone something to assess", for reviews counted per submission.
+- "Give everyone something to assess", for reviews counted per submission. Workshops set up with the original plugin
+  have it on.
+- The settings page shows who has nothing to assess, who has more than configured and which submissions have no
+  reviewer.
 - A privacy provider. Without one, Moodle listed the plugin as not compliant with its privacy API.
 - Help for "Enable live allocation", and a Brazilian Portuguese translation.
 - PHPUnit and Behat tests, mutation gates and continuous integration.
@@ -43,6 +46,7 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
   allocation, and with a grouping the participant saw an error page.
 - A participant who saved twice at the same moment got two submissions, and from then on the allocation failed
   for the others too. The older submission counts now.
+- A submission whose reviewer left the course before assessing it counted as reviewed, and never got another one.
 - Self-assessments were still added after the workshop stopped using self-assessment, and counted as one of the
   reviews.
 - A number of reviews outside the menu was stored as empty, and every later submission failed.

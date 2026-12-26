@@ -41,7 +41,7 @@ Usage
 2. Open **Submissions allocation**, choose **Live allocation**, tick **Enable live allocation** and save.
 3. Switch the workshop to the **Assessment phase**, and ask the participants to submit.
 
-![The Submissions allocation page of a workshop with the method Live allocation chosen: Enable live allocation is ticked, and Number of reviews is 1 per reviewer](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/04-settings.png)
+![The Submissions allocation page of a workshop with the method Live allocation chosen: the summary names the one submission without a reviewer, and below it Enable live allocation is ticked and Number of reviews is 1 per reviewer](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/04-settings.png)
 
 The other options of the page:
 
@@ -51,10 +51,15 @@ The other options of the page:
   - **per submission**, when every submission must reach that number of reviewers. Some participants assess more
     than others.
 - **Give everyone something to assess**, offered when the reviews are counted per submission: whoever submits
-  receives at least one submission, even when all of them already have their reviewers.
+  receives at least one submission, even when all of them already have their reviewers. It is on unless you turn
+  it off, also in workshops set up with the original plugin.
 - **Prevent reviews by peers from the same group**, offered when the workshop uses visible groups. With
   separate groups, reviewers always come from the author's own group.
 - **Add self-assessments**, offered when the workshop uses self-assessment. They do not count as reviews.
+
+While the workshop allocates, the page opens with a summary of the current situation: who has nothing to assess, who
+has more submissions than configured and which submissions have no reviewer, by name, with a link to each. A teacher
+limited to their own groups sees only those.
 
 What participants see:
 
@@ -81,7 +86,9 @@ When the allocation runs:
 - every 15 minutes, for changes nothing else reports: groups, enrolments, access restrictions, a deadline that
   was extended, an activity that was shown again. Finished courses are left out.
 
-The plugin never removes an allocation. Nothing is allocated after the assessment deadline, nor while the
+The plugin never removes an allocation. When a reviewer leaves the course, or their account is suspended, before
+assessing, the submission counts as one without that reviewer, and may receive another. What was already assessed
+stays. Nothing is allocated after the assessment deadline, nor while the
 activity or its course is hidden.
 
 A teacher can still allocate by hand or at random, with two things to know. If you remove an allocation by hand,
@@ -131,7 +138,7 @@ Troubleshooting
 3. The workshop was restored or duplicated, and live allocation is not enabled in the copy.
 4. With separate groups, nobody else in the participant's group has submitted, or the participant is in no group.
 5. The reviews are counted per submission, every submission has its reviewers, and "Give everyone something to
-   assess" is off.
+   assess" was turned off.
 6. Cron is not running. The page of the submission still allocates, but the notifications, and the allocation for
    people who use the Moodle app, depend on it.
 

@@ -23,6 +23,7 @@
  */
 
 use workshopallocation_live\local\configuration;
+use workshopallocation_live\output\overview;
 use workshopallocation_live\settings_form;
 
 defined('MOODLE_INTERNAL') || die();
@@ -86,7 +87,7 @@ class workshop_live_allocator implements workshop_allocator {
     }
 
     /**
-     * Returns the settings form, or what to change in the workshop before using it.
+     * Returns the summary and the settings form, or what to change in the workshop before using it.
      *
      * @return string HTML
      */
@@ -97,6 +98,13 @@ class workshop_live_allocator implements workshop_allocator {
 
         $html = $output->container_start('live-allocator');
         if ($this->mform) {
+            if (configuration::is_live($this->workshop->id)) {
+                $overview = new overview($this->workshop);
+                $html .= $output->render_from_template(
+                    'workshopallocation_live/overview',
+                    $overview->export_for_template($output)
+                );
+            }
             $html .= $this->mform->render();
         } else {
             $message = get_string('latesubmissionsdisabled', 'workshopallocation_live', get_string('latesubmissions', 'workshop'));

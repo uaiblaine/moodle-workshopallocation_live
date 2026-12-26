@@ -49,6 +49,9 @@ class configuration {
     /**
      * Reads the settings as the form shows them.
      *
+     * Settings saved by the original plugin do not have the option to give everyone something to assess. It counts
+     * as on, which is how the form shows it.
+     *
      * @param int $workshopid The workshop instance id.
      * @return \stdClass The field enabled, and those of the random allocation once they have been saved.
      */
@@ -61,6 +64,7 @@ class configuration {
             $data = new \stdClass();
         }
         $data->enabled = $record && $record->enabled;
+        $data->atleastone ??= true;
         return $data;
     }
 
@@ -159,13 +163,11 @@ class configuration {
     /**
      * Tells whether each participant who submitted gets something to assess.
      *
-     * Settings saved before this option existed do not have it.
-     *
      * @param int $workshopid The workshop instance id.
      * @return bool
      */
     public static function gives_everyone_work(int $workshopid): bool {
-        return !empty(self::form_data($workshopid)->atleastone);
+        return (bool) self::form_data($workshopid)->atleastone;
     }
 
     /**

@@ -95,6 +95,7 @@ classes/local/roster.php             ids only: submissions, pairs, who may take 
 classes/local/matcher.php, pool.php  who assesses whom; no database
 classes/local/participant.php        the state of one person: waiting, assess, notopen, closed...
 classes/output/panel.php             its texts, for the page, the web service and the notification
+classes/output/overview.php          the teacher's summary above the settings
 classes/hook_callbacks.php           prints the panel at the end of mod/workshop/submission.php; amd/src/panel.js moves it up
 classes/external/find_work.php       the page asks for work: run() as the author, then the new state
 classes/local/configuration.php      reads and writes the table; is_live()
@@ -118,6 +119,11 @@ classes/local/configuration.php      reads and writes the table; is_live()
   review, the three group modes) with these differences: self-assessments do not count as reviews, hidden groups
   count whoever is the current user, one submission per author counts (the older one), and an incomplete group
   waits instead of failing. `roster::submitters_with_capability()` mirrors `\workshop::get_users_with_capability()`.
+- **A missing `atleastone` means on** (`configuration::form_data()`, the only place that reads the settings): rows of the
+  original plugin do not have it, the form shows it ticked, and off leaves the last author of each class without work.
+- **Who left does not count as a reviewer** (`roster::reviewers_who_left()`): no active enrolment or a suspended account,
+  and only what they had not assessed. Core counts them.
+- **`overview` filters by the teacher's own groups in separate groups mode**, as `\workshop::check_group_membership()`.
 - **"One review per submission" does not mean one per person.** "Per reviewer" is the option for that, and the
   default of the form.
 - **The task is queued once per workshop.** A task already running may have read the submissions before the one that
