@@ -32,6 +32,10 @@ See http://docs.moodle.org/en/Installing_plugins for details on installing Moodl
 
 There is no site configuration. Live allocation is enabled in each workshop.
 
+If you come from the original plugin, the update makes the workshops that count the reviews per submission, its
+default, count them per reviewer, with the same number. Nothing that was already allocated changes. To go back in a
+workshop, choose "per submission" in its live allocation page and save.
+
 
 Usage
 -----
@@ -52,7 +56,7 @@ The other options of the page:
     than others.
 - **Give everyone something to assess**, offered when the reviews are counted per submission: whoever submits
   receives at least one submission, even when all of them already have their reviewers. It is on unless you turn
-  it off, also in workshops set up with the original plugin.
+  it off.
 - **Prevent reviews by peers from the same group**, offered when the workshop uses visible groups. With
   separate groups, reviewers always come from the author's own group.
 - **Add self-assessments**, offered when the workshop uses self-assessment. They do not count as reviews.

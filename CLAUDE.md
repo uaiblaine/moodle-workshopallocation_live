@@ -119,6 +119,8 @@ classes/local/configuration.php      reads and writes the table; is_live()
   review, the three group modes) with these differences: self-assessments do not count as reviews, hidden groups
   count whoever is the current user, one submission per author counts (the older one), and an incomplete group
   waits instead of failing. `roster::submitters_with_capability()` mirrors `\workshop::get_users_with_capability()`.
+- **`atleastone` also tells the original plugin's rows from ours**: `workshopallocation_live_count_per_reviewer()` moves
+  only rows without it to "per reviewer", on the owner's word. Never write a row without the key.
 - **A missing `atleastone` means on** (`configuration::form_data()`, the only place that reads the settings): rows of the
   original plugin do not have it, the form shows it ticked, and off leaves the last author of each class without work.
 - **Who left does not count as a reviewer** (`roster::reviewers_who_left()`): no active enrolment or a suspended account,

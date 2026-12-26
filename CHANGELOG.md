@@ -4,7 +4,7 @@ All notable changes to this fork are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 1.3+uai.1 (2026122601) - unreleased
+## 1.3+uai.1 (2026122602) - unreleased
 
 First version of the fork, from version 1.3 (2023120300) of the original plugin.
 
@@ -29,7 +29,8 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
   only at who is waiting. With 5,000 participants a submission took about one second and 109 MB; it takes about
   0.05 seconds and 6 MB.
 - The allocation no longer runs while the submission is being saved.
-- New workshops count the reviews per reviewer.
+- New workshops count the reviews per reviewer. So do, from this update on, the workshops set up with the original
+  plugin, which counted per submission unless the teacher changed it. What was already allocated stays.
 - Nothing is allocated after the assessment deadline, while the activity or its course is hidden, or once late
   submissions are turned off.
 - When the workshop does not accept late submissions, the page says what to enable, and shows the link to the
