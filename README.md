@@ -63,7 +63,8 @@ The other options of the page:
 
 While the workshop allocates, the page opens with a summary of the current situation: who has nothing to assess, who
 has more submissions than configured and which submissions have no reviewer, by name, with a link to each. A teacher
-limited to their own groups sees only those.
+limited to their own groups sees only those, and nobody through a group that hides its members, unless they may see
+hidden groups.
 
 What participants see:
 

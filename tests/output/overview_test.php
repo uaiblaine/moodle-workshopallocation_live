@@ -17,6 +17,7 @@
 namespace workshopallocation_live\output;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use workshopallocation_live\fixtures\live_workshop;
 use workshopallocation_live\local\configuration;
 
@@ -152,6 +153,50 @@ final class overview_test extends \advanced_testcase {
 
         $this->setAdminUser();
         $this->assertCount(2, (new overview($workshop))->idle);
+    }
+
+    /**
+     * Without the right to see hidden groups, a teacher sees nobody through a group that hides its members.
+     *
+     * @param int $visibility One of the GROUPS_VISIBILITY_ constants.
+     * @param bool $seen Whether its members may be listed.
+     */
+    #[DataProvider('visibility_provider')]
+    public function test_hidden_groups_name_nobody(int $visibility, bool $seen): void {
+        $workshop = $this->create_live_workshop(['groupmode' => SEPARATEGROUPS]);
+        $mine = $this->create_students($workshop, 1)[0];
+        $teacher = $this->getDataGenerator()->create_and_enrol($workshop->course, 'teacher');
+        $groupid = $this->create_group($workshop, [$mine, $teacher], $visibility);
+        $this->submit_in_turn($workshop, [$mine]);
+
+        $this->setUser($teacher);
+        $course = \core\context\course::instance($workshop->course->id);
+        $this->assertTrue(has_capability('moodle/course:viewhiddengroups', $course));
+        $this->assertEquals([$mine->id], (new overview($workshop))->idle);
+
+        $this->prohibit($workshop, $teacher, 'moodle/course:viewhiddengroups');
+        $this->setUser($teacher);
+        $this->assertTrue(has_capability('mod/workshop:allocate', $workshop->context));
+        // The groups core offers this teacher in the list of the manual allocation.
+        $this->assertSame($seen, isset(groups_get_activity_allowed_groups($workshop->cm)[$groupid]));
+        $overview = new overview($workshop);
+        $this->assertEquals($seen ? [$mine->id] : [], $overview->idle);
+        $this->assertSame($seen ? 1 : 0, $overview->participants);
+        $this->assertSame($seen, str_contains($this->page($workshop), fullname($mine)));
+    }
+
+    /**
+     * Data for {@see self::test_hidden_groups_name_nobody()}.
+     *
+     * @return array
+     */
+    public static function visibility_provider(): array {
+        return [
+            'everybody sees the group' => [GROUPS_VISIBILITY_ALL, true],
+            'members see each other' => [GROUPS_VISIBILITY_MEMBERS, true],
+            'members see only themselves' => [GROUPS_VISIBILITY_OWN, false],
+            'nobody sees the group' => [GROUPS_VISIBILITY_NONE, false],
+        ];
     }
 
     /**

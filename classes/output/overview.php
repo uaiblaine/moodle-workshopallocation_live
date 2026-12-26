@@ -60,8 +60,9 @@ class overview implements \renderable, \templatable {
 
         $roster = new roster($workshop);
         $roster->load_participants();
-        $reviewers = $this->in_sight($roster, array_keys($roster->reviewers));
-        $authors = $this->in_sight($roster, array_keys($roster->authors));
+        $groups = $this->groups_in_sight($roster);
+        $reviewers = self::in_sight($roster, array_keys($roster->reviewers), $groups);
+        $authors = self::in_sight($roster, array_keys($roster->authors), $groups);
 
         $this->submissions = $roster->submissions;
         // With zero reviews nobody is waiting for anything, and there is nothing to say.
@@ -79,25 +80,45 @@ class overview implements \renderable, \templatable {
     }
 
     /**
-     * Keeps the people the current user may see: with separate groups, those of their own groups.
+     * Returns the groups whose members the current user may see here, or null for everybody.
      *
-     * It is the rule of \workshop::check_group_membership(), which asks the database for each person.
+     * With separate groups those are the user's own, as in \workshop::check_group_membership(), which asks the
+     * database for each person. The roster has the hidden groups too. Without the right to see them, one that hides its
+     * members from each other, or itself, counts for nothing: a list of names would tell who else is in it.
      *
      * @param roster $roster The participants.
-     * @param array $userids User ids.
-     * @return array User ids.
+     * @return array|null Group ids.
      */
-    private function in_sight(roster $roster, array $userids): array {
-        global $USER;
+    private function groups_in_sight(roster $roster): ?array {
+        global $DB, $USER;
 
         if (
             $roster->group_mode() != SEPARATEGROUPS
             || has_capability('moodle/site:accessallgroups', $this->workshop->context)
         ) {
-            return $userids;
+            return null;
         }
         $own = $roster->groupsof[$USER->id] ?? [];
-        return array_filter($userids, fn($userid) => (bool) array_intersect($roster->groupsof[$userid] ?? [], $own));
+        if (!$own || has_capability('moodle/course:viewhiddengroups', $this->workshop->context->get_course_context())) {
+            return $own;
+        }
+        [$ownsql, $params] = $DB->get_in_or_equal($own);
+        [$shownsql, $shown] = $DB->get_in_or_equal([GROUPS_VISIBILITY_ALL, GROUPS_VISIBILITY_MEMBERS]);
+        return $DB->get_fieldset_select('groups', 'id', "id $ownsql AND visibility $shownsql", [...$params, ...$shown]);
+    }
+
+    /**
+     * Keeps the people who are in one of some groups.
+     *
+     * @param roster $roster The participants.
+     * @param array $userids User ids.
+     * @param array|null $groups Group ids, null to keep everybody.
+     * @return array User ids.
+     */
+    private static function in_sight(roster $roster, array $userids, ?array $groups): array {
+        return $groups === null
+            ? $userids
+            : array_filter($userids, fn($userid) => (bool) array_intersect($roster->groupsof[$userid] ?? [], $groups));
     }
 
     /**

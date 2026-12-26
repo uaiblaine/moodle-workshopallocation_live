@@ -35,6 +35,9 @@ class find_work extends external_api {
     /** @var int Seconds a request waits for another allocation of the same workshop. The page asks again. */
     private const LOCK_TIMEOUT = 5;
 
+    /** @var int Seconds after which the lock of a request that died is free again, on a site that keeps its locks in a table. */
+    private const LOCK_LIFETIME = MINSECS;
+
     /**
      * Describes the parameters.
      *
@@ -58,8 +61,8 @@ class find_work extends external_api {
         global $PAGE, $USER;
 
         ['cmid' => $cmid] = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid]);
+        self::validate_context(\core\context\module::instance($cmid));
         [, $cm] = get_course_and_cm_from_cmid($cmid, 'workshop');
-        self::validate_context(\core\context\module::instance($cm->id));
         if (isguestuser()) {
             throw new \moodle_exception('noguest');
         }
@@ -69,13 +72,37 @@ class find_work extends external_api {
 
         $participant = new participant($workshop, $USER->id);
         $busy = false;
-        if ($participant->missing && $participant->state !== participant::CLOSED) {
-            // The wait must not hold the other pages of this user.
-            \core\session\manager::write_close();
-            $busy = !live_allocation::run($workshop->id, self::LOCK_TIMEOUT);
+        if ($participant->state === participant::WAITING) {
+            $busy = !self::search($workshop->id);
             $participant = new participant($workshop, $USER->id);
         }
         return (new panel($participant, $busy))->export_for_template($PAGE->get_renderer('core'));
+    }
+
+    /**
+     * Runs the allocation for the current user, one request at a time.
+     *
+     * A request may wait seconds for the workshop, and once it closes the session nothing keeps the requests of one
+     * person in line: they would hold a web worker each. While one of them waits, the others are answered at once.
+     *
+     * @param int $workshopid The workshop instance id.
+     * @return bool False when the workshop, or another request of the user, is busy.
+     */
+    private static function search(int $workshopid): bool {
+        global $USER;
+
+        $lock = \core\lock\lock_config::get_lock_factory('workshopallocation_live')
+            ->get_lock("user_$USER->id", 0, self::LOCK_LIFETIME);
+        if (!$lock) {
+            return false;
+        }
+        try {
+            // The wait must not hold the other pages of this user.
+            \core\session\manager::write_close();
+            return live_allocation::has_just_run($workshopid) || live_allocation::run($workshopid, self::LOCK_TIMEOUT);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

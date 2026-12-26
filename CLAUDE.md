@@ -126,6 +126,15 @@ classes/local/configuration.php      reads and writes the table; is_live()
 - **Who left does not count as a reviewer** (`roster::reviewers_who_left()`): no active enrolment or a suspended account,
   and only what they had not assessed. Core counts them.
 - **`overview` filters by the teacher's own groups in separate groups mode**, as `\workshop::check_group_membership()`.
+  The roster has every group, hidden ones too, because it serves the allocation. For a list of names, somebody without
+  `moodle/course:viewhiddengroups` counts only groups visible to all or to their members. It is stricter than that
+  method for a group that shows each member only themselves.
+- **`find_work` is the only door a participant can knock on in a loop.** It runs only for `WAITING`, holds a lock of
+  the user with no wait before it closes the session, and skips a run while `live_allocation::has_just_run()`. The
+  tasks never skip: what the page misses (a group, an enrolment) is theirs.
+- **A person is checked before a notice as the current user**: `setup_user()` comes before `is_user_visible()`. That
+  answer leaves out the course, so its visibility is asked apart. `can_access_course()` is no substitute: for the
+  current user it may grant temporary guest access.
 - **The names in the panel are a contract with `theme_dimensions`**: its stylesheet finds the panel by `data-state` and
   the parts by `data-region` (`saved`, `label`, `title`, `description`), and its CI does not install this plugin, so a
   rename breaks the look with no red test there. `panel_test::test_a_theme_finds_the_parts` holds them. The plugin keeps

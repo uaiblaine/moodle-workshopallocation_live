@@ -80,6 +80,7 @@ class settings_form extends \moodleform {
         } else {
             $mform->addElement('hidden', 'excludesamegroup', 0);
             $mform->setType('excludesamegroup', PARAM_BOOL);
+            $mform->setConstant('excludesamegroup', 0);
         }
 
         // Self-assessment.
