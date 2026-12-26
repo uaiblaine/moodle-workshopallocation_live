@@ -14,53 +14,59 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/**
- * Definition of event observers.
- *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package   workshopallocation_live
- */
-
 namespace workshopallocation_live;
 
-defined('MOODLE_INTERNAL') || die();
-
-require_once($CFG->dirroot . '/mod/workshop/locallib.php');
-require_once($CFG->dirroot . '/mod/workshop/allocation/lib.php');
-require_once($CFG->dirroot . '/mod/workshop/allocation/random/lib.php');
+use workshopallocation_live\task\allocate;
 
 /**
- * Definition of event observers.
+ * Event observers.
  *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package   workshopallocation_live
+ * They only queue a task. The allocation never runs inside the request that saves a submission: its author must
+ * neither wait for it nor see it fail.
+ *
+ * @package    workshopallocation_live
+ * @copyright  2014-2023 Albert Gasset <albertgasset@fsfe.org>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class observer {
     /**
-     * Allocates assessments randomly after each submission.
+     * A submission was saved.
      *
-     * @param \core\event\assessable_uploaded $event
-     * @return bool
+     * @param \mod_workshop\event\assessable_uploaded $event The event.
      */
-    public static function assessable_uploaded(\core\event\assessable_uploaded $event) {
+    public static function assessable_uploaded(\mod_workshop\event\assessable_uploaded $event): void {
+        self::queue($event);
+    }
+
+    /**
+     * A submission was deleted, and those who had to assess it lost their work.
+     *
+     * @param \mod_workshop\event\submission_deleted $event The event.
+     */
+    public static function submission_deleted(\mod_workshop\event\submission_deleted $event): void {
+        self::queue($event);
+    }
+
+    /**
+     * The workshop changed its phase, by hand or at the submissions deadline.
+     *
+     * @param \core\event\base $event One of the two events of mod_workshop.
+     */
+    public static function phase_switched(\core\event\base $event): void {
+        self::queue($event);
+    }
+
+    /**
+     * Queues the allocation of the workshop of an event.
+     *
+     * @param \core\event\base $event The event, in the context of the activity.
+     */
+    private static function queue(\core\event\base $event): void {
         global $DB;
 
-        $cm = get_coursemodule_from_id('workshop', $event->contextinstanceid, 0, false, MUST_EXIST);
-        $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
-        $instance = $DB->get_record('workshop', ['id' => $cm->instance], '*', MUST_EXIST);
-        $workshop = new \workshop($instance, $cm, $course);
-
-        $record = $DB->get_record('workshopallocation_live', ['workshopid' => $workshop->id]);
-
-        if ($workshop->phase == \workshop::PHASE_ASSESSMENT && $record && $record->enabled) {
-            $randomallocator = $workshop->allocator_instance('random');
-            $settings = \workshop_random_allocator_setting::instance_from_text($record->settings);
-            $result = new \workshop_allocation_result($randomallocator);
-            $randomallocator->execute($settings, $result);
+        $workshopid = $DB->get_field('course_modules', 'instance', ['id' => $event->contextinstanceid]);
+        if ($workshopid) {
+            allocate::queue((int) $workshopid);
         }
-
-        return true;
     }
 }

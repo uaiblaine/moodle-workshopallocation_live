@@ -16,15 +16,20 @@
 
 /**
  * Version information.
- * @package   workshopallocation_live
- * @copyright 2014-2025 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @package    workshopallocation_live
+ * @copyright  2014-2025 Albert Gasset <albertgasset@fsfe.org>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'workshopallocation_live';
-$plugin->version = 2023120300;
-$plugin->requires = 2022112800;
+$plugin->version = 2026122601;
+$plugin->requires = 2026100500;
+$plugin->supported = [503, 503];
+$plugin->dependencies = [
+    'workshopallocation_random' => 2026100500,
+];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '1.3';
+$plugin->release = '1.3+uai.1';

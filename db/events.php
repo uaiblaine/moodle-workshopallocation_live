@@ -15,19 +15,36 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Declaration of event observers.
+ * Event observers.
  *
- * @copyright 2014-2023 Albert Gasset <albertgasset@fsfe.org>
- * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package   workshopallocation_live
+ * @package    workshopallocation_live
+ * @copyright  2014-2023 Albert Gasset <albertgasset@fsfe.org>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
+// They are called once the transaction of the change is committed ("internal" is false), so that the task never
+// runs before the change can be seen.
 $observers = [
     [
         'eventname' => '\mod_workshop\event\assessable_uploaded',
         'callback' => '\workshopallocation_live\observer::assessable_uploaded',
-        'internal' => true,
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\mod_workshop\event\submission_deleted',
+        'callback' => '\workshopallocation_live\observer::submission_deleted',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\mod_workshop\event\phase_switched',
+        'callback' => '\workshopallocation_live\observer::phase_switched',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\mod_workshop\event\phase_automatically_switched',
+        'callback' => '\workshopallocation_live\observer::phase_switched',
+        'internal' => false,
     ],
 ];
