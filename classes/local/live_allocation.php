@@ -134,6 +134,8 @@ class live_allocation {
         }
         $roster->load_participants();
         $pairs = $matcher->match();
+        $there = self::hold_submissions(array_map(fn($pair) => $roster->submissions[$pair[1]], $pairs));
+        $pairs = array_filter($pairs, fn($pair) => isset($there[$roster->submissions[$pair[1]]]));
         if (!$pairs) {
             return;
         }
@@ -153,6 +155,31 @@ class live_allocation {
         // A self-assessment is no news.
         $received = array_filter($pairs, fn($pair) => $pair[0] !== $pair[1]);
         notify_reviewers::queue($workshopid, array_column($received, 0));
+    }
+
+    /**
+     * Holds submissions until the end of the transaction, and tells which of them still exist.
+     *
+     * Core deletes the assessments of a submission and then the submission, with no lock. One deleted since it was read
+     * is left out here. One that is being deleted now waits for the commit, and {@see \workshopallocation_live\observer}
+     * then deletes what this run gave of it.
+     *
+     * @param array $ids Submission ids, with repetitions.
+     * @return array The ids of those that exist, as keys.
+     */
+    private static function hold_submissions(array $ids): array {
+        global $DB;
+
+        $ids = array_unique($ids);
+        // Always in the same order, so that two transactions cannot wait for each other.
+        sort($ids);
+        $there = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk);
+            $DB->execute("UPDATE {workshop_submissions} SET authorid = authorid WHERE id $insql", $params);
+            $there += array_fill_keys($DB->get_fieldset_select('workshop_submissions', 'id', "id $insql", $params), true);
+        }
+        return $there;
     }
 
     /**

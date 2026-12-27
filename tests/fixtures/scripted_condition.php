@@ -17,34 +17,39 @@
 namespace workshopallocation_live\fixtures;
 
 /**
- * An access restriction that looks at the current user, as one of another plugin may do, and lets only them in.
+ * An access restriction that lets in whoever a test says, and may do something else while it is asked.
  *
  * @package    workshopallocation_live
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class current_user_condition extends \core_availability\condition {
-    /** @var string The type a restriction names, that of the plugin availability_livecurrentuser. */
-    private const TYPE = 'livecurrentuser';
+class scripted_condition extends \core_availability\condition {
+    /** @var string The type a restriction names, that of the plugin availability_livescripted. */
+    private const TYPE = 'livescripted';
+
+    /** @var \Closure|null Receives a user id and tells whether that person may enter. */
+    private static ?\Closure $answer = null;
 
     /**
-     * Installs the restriction for the rest of the test.
+     * Restricts an activity for the rest of the test.
+     *
+     * @param \workshop $workshop The workshop.
+     * @param \Closure $answer Receives a user id and tells whether that person may enter.
+     * @param int $sectionid The section to restrict instead, 0 for the activity itself.
      */
-    public static function install(): void {
+    public static function restrict(\workshop $workshop, \Closure $answer, int $sectionid = 0): void {
+        global $DB;
+
+        self::$answer = $answer;
         if (!class_exists('availability_' . self::TYPE . '\condition')) {
             class_alias(self::class, 'availability_' . self::TYPE . '\condition');
         }
         set_config('version', 1, 'availability_' . self::TYPE);
         \core_plugin_manager::reset_caches();
-    }
-
-    /**
-     * Returns the restriction for an activity.
-     *
-     * @return string The value of the field availability.
-     */
-    public static function json(): string {
-        return json_encode(\core_availability\tree::get_root_json([(object) ['type' => self::TYPE]]));
+        $availability = json_encode(\core_availability\tree::get_root_json([(object) ['type' => self::TYPE]]));
+        [$table, $id] = $sectionid ? ['course_sections', $sectionid] : ['course_modules', $workshop->cm->id];
+        $DB->set_field($table, 'availability', $availability, ['id' => $id]);
+        rebuild_course_cache($workshop->course->id, true);
     }
 
     #[\Override]
@@ -54,9 +59,7 @@ class current_user_condition extends \core_availability\condition {
 
     #[\Override]
     public function is_available($not, \core_availability\info $info, $grabthelot, $userid) {
-        global $USER;
-
-        return ($USER->id == $userid) !== (bool) $not;
+        return (self::$answer)((int) $userid) !== (bool) $not;
     }
 
     #[\Override]

@@ -72,6 +72,7 @@ class panel implements \renderable, \templatable {
                 'workshopallocation_live',
                 userdate($this->participant->workshop->assessmentstart)
             ),
+            participant::OUTSIDE => get_string('titleoutside', 'workshopallocation_live'),
             participant::CLOSED => get_string('titleclosed', 'workshopallocation_live'),
             default => '',
         };
@@ -91,6 +92,9 @@ class panel implements \renderable, \templatable {
                 break;
             case participant::WAITING:
                 $sentences[] = get_string('textwaiting', 'workshopallocation_live');
+                break;
+            case participant::OUTSIDE:
+                $sentences[] = get_string('textoutside', 'workshopallocation_live');
                 break;
             case participant::CLOSED:
                 $sentences[] = get_string('textclosed', 'workshopallocation_live', userdate($deadline));

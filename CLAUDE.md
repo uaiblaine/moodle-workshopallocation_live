@@ -94,7 +94,7 @@ classes/task/notify_reviewers.php    ad hoc, 100 people each: the message "alloc
 classes/local/live_allocation.php    the only place that allocates: lock, row, second read, insert, queue notify
 classes/local/roster.php             ids only: submissions, pairs, who may take part, groups
 classes/local/matcher.php, pool.php  who assesses whom; no database
-classes/local/participant.php        the state of one person: waiting, assess, notopen, closed...
+classes/local/participant.php        the state of one person: waiting, assess, outside, notopen, closed...
 classes/output/panel.php             its texts, for the page, the web service and the notification
 classes/output/overview.php          the teacher's summary above the settings
 classes/hook_callbacks.php           prints the panel at the end of mod/workshop/submission.php; amd/src/panel.js moves it up
@@ -124,8 +124,18 @@ classes/local/configuration.php      reads and writes the table; is_live()
   only rows without it to "per reviewer", on the owner's word. Never write a row without the key.
 - **A missing `atleastone` means on** (`configuration::form_data()`, the only place that reads the settings): rows of the
   original plugin do not have it, the form shows it ticked, and off leaves the last author of each class without work.
-- **Who left does not count as a reviewer** (`roster::reviewers_who_left()`): no active enrolment or a suspended account,
-  and only what they had not assessed. Core counts them.
+- **Who may take part is one condition, `roster::taking_part()`**: for those who receive, for reviewers who no longer
+  count (`reviewers_who_left()`, only what they had not assessed; core counts them) and for one person's page
+  (`serves()`, which adds "in a group"). It is `\workshop::get_users_with_capability()` plus the account. Dates, completion
+  and other restrictions are not in it: core does not list people by them.
+- **Whoever receives can open the activity now** (`roster::can_open()`), the question `notify_reviewers` asks before it
+  sends: otherwise the work is given and nobody is told. It is asked per person, and only of those about to receive, in an
+  activity or section with restrictions; after 20 people and nobody in, the activity counts as closed to all. During a
+  page request the current user is somebody else, so a restriction of another plugin that reads `$USER` may answer wrong
+  there; the notice asks again in the right name.
+- **A deletion at the same moment is settled by two steps**: `live_allocation::hold_submissions()` locks the rows of the
+  submissions before it writes, and `observer::submission_deleted()` deletes what a run gave meanwhile. PHPUnit covers
+  each step in one process; the lock itself has no gate, since only two processes at once can show it.
 - **`overview` filters by the teacher's own groups in separate groups mode**, as `\workshop::check_group_membership()`.
   The roster has every group, hidden ones too, because it serves the allocation. For a list of names, somebody without
   `moodle/course:viewhiddengroups` counts only groups visible to all or to their members. It is stricter than that
