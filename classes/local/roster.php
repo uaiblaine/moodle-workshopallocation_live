@@ -57,6 +57,9 @@ class roster {
     /** @var array Whether each person asked about can open the activity now, by user id. */
     private array $opens = [];
 
+    /** @var bool|null Whether an access restriction may keep somebody out now, null until it is asked. */
+    private ?bool $restricted = null;
+
     /**
      * Reads the submissions and the current allocations.
      *
@@ -109,20 +112,18 @@ class roster {
     private function reviewers_who_left(): array {
         global $DB;
 
-        $join = '';
         $where = '';
         $params = ['reviewedid' => $this->workshop->id];
         $able = self::taking_part($this->workshop, 'mod/workshop:peerassess');
         if ($able) {
-            $join = "LEFT JOIN (SELECT u.id FROM {user} u $able->joins WHERE $able->wheres) able ON able.id = a.reviewerid";
-            $where = 'AND able.id IS NULL';
+            // Not a join: PostgreSQL then guesses few people, and compares each reviewer with the whole class.
+            $where = "AND a.reviewerid NOT IN (SELECT u.id FROM {user} u $able->joins WHERE $able->wheres)";
             $params += $able->params;
         }
         $records = $DB->get_recordset_sql(
             "SELECT a.reviewerid, s.authorid
                FROM {workshop_submissions} s
                JOIN {workshop_assessments} a ON a.submissionid = s.id
-                    $join
               WHERE s.workshopid = :reviewedid AND s.example = 0 AND a.grade IS NULL $where",
             $params
         );
@@ -287,7 +288,8 @@ class roster {
      * @return bool
      */
     public function can_open(int $userid): bool {
-        if (!$this->is_restricted()) {
+        $this->restricted ??= $this->is_restricted();
+        if (!$this->restricted) {
             return true;
         }
         if (!isset($this->opens[$userid])) {
@@ -300,19 +302,20 @@ class roster {
     }
 
     /**
-     * Tells whether the activity, or a section it is in, has access restrictions.
+     * Tells whether an access restriction of the activity, or of a section it is in, may keep somebody out now.
      *
-     * A hidden section hides its activities, and {@see configuration::is_live()} leaves those out.
+     * A date that has not passed keeps nobody out, and core says so without asking about anybody. A hidden section hides
+     * its activities, and {@see configuration::is_live()} leaves those out.
      *
      * @return bool
      */
     private function is_restricted(): bool {
-        if ($this->workshop->cm->availability) {
+        if (!(new \core_availability\info_module($this->workshop->cm))->is_available_for_all()) {
             return true;
         }
         $section = $this->workshop->cm->get_section_info();
         while ($section) {
-            if ($section->availability) {
+            if (!(new \core_availability\info_section($section))->is_available_for_all()) {
                 return true;
             }
             $section = $section->get_component_instance()?->get_parent_section();

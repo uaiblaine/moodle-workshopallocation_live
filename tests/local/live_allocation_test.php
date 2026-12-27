@@ -309,6 +309,30 @@ final class live_allocation_test extends \advanced_testcase {
     }
 
     /**
+     * A date that has not come keeps nobody out, and then nothing is asked for each person.
+     */
+    public function test_an_open_date_costs_nothing(): void {
+        global $DB;
+
+        $reads = [];
+        foreach ([4, 40] as $size) {
+            $workshop = $this->create_live_workshop();
+            $until = \availability_date\condition::get_json(\availability_date\condition::DIRECTION_UNTIL, time() + DAYSECS);
+            $availability = json_encode(\core_availability\tree::get_root_json([$until]));
+            $DB->set_field('course_modules', 'availability', $availability, ['id' => $workshop->cm->id]);
+            rebuild_course_cache($workshop->course->id, true);
+            foreach ($this->create_students($workshop, $size) as $student) {
+                $this->submit($workshop, $student);
+            }
+            $before = $DB->perf_get_reads();
+            live_allocation::run($workshop->id, 0);
+            $reads[] = $DB->perf_get_reads() - $before;
+            $this->assertCount($size, $this->allocations($workshop));
+        }
+        $this->assertSame($reads[0], $reads[1]);
+    }
+
+    /**
      * The restrictions of the section, or of the one above a subsection, close the activity as its own do.
      *
      * @param bool $above Whether the activity is in a subsection of the restricted section.

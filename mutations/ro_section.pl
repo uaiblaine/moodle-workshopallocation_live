@@ -1,2 +1,2 @@
 # RO: Overlook the restrictions of the section.
-s{if \(\$section->availability\)}{if (false)};
+s{if \(!\(new \\core_availability\\info_section[^\n]+}{if (false) \{};
