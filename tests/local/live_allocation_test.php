@@ -380,25 +380,55 @@ final class live_allocation_test extends \advanced_testcase {
     }
 
     /**
-     * An activity that is closed to everybody is not asked about for each person of the class.
+     * When a class gets one answer, not everybody is asked about.
      *
      * @param int $numper How the reviews are counted.
+     * @param bool $open Whether they can all open the activity, or none of them.
      */
-    #[DataProvider('numper_provider')]
-    public function test_a_closed_activity_costs_little(int $numper): void {
+    #[DataProvider('one_answer_provider')]
+    public function test_a_class_with_one_answer_costs_little(int $numper, bool $open): void {
         $workshop = $this->create_live_workshop([], ['numper' => $numper]);
         foreach ($this->create_students($workshop, 30) as $student) {
             $this->submit($workshop, $student);
         }
         $asked = [];
-        scripted_condition::restrict($workshop, function (int $userid) use (&$asked): bool {
+        scripted_condition::restrict($workshop, function (int $userid) use (&$asked, $open): bool {
             $asked[$userid] = true;
-            return false;
+            return $open;
         });
         live_allocation::run($workshop->id, 0);
-        $this->assertSame([], $this->allocations($workshop));
+        $this->assertCount($open ? 30 : 0, $this->allocations($workshop));
         $this->assertGreaterThan(0, count($asked));
         $this->assertLessThanOrEqual(20, count($asked));
+    }
+
+    /**
+     * Data for {@see self::test_a_class_with_one_answer_costs_little()}.
+     *
+     * @return array
+     */
+    public static function one_answer_provider(): array {
+        return [
+            'per submission, open' => [1, true],
+            'per submission, closed' => [1, false],
+            'per reviewer, open' => [2, true],
+            'per reviewer, closed' => [2, false],
+        ];
+    }
+
+    /**
+     * When some can open the activity and some cannot, each person is asked about.
+     */
+    public function test_a_class_with_two_answers_is_asked_one_by_one(): void {
+        $workshop = $this->create_live_workshop();
+        $students = $this->create_students($workshop, 30);
+        foreach ($students as $student) {
+            $this->submit($workshop, $student);
+        }
+        scripted_condition::restrict($workshop, fn(int $userid): bool => $userid % 2 === 0);
+        live_allocation::run($workshop->id, 0);
+        [$assesses] = $this->loads($workshop, $students);
+        $this->assertSame(array_map(fn($student) => $student->id % 2 === 0 ? 1 : 0, $students), $assesses);
     }
 
     /**

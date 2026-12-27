@@ -27,8 +27,8 @@ namespace workshopallocation_live\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class roster {
-    /** @var int After how many people who cannot open the activity, and none who can, it counts as closed to all. */
-    private const CLOSED_AFTER = 20;
+    /** @var int After how many people with the same answer the activity counts as open, or closed, to the rest. */
+    private const SAMPLE = 20;
 
     /** @var array Submission id by author id, one submission per author. */
     public array $submissions = [];
@@ -281,8 +281,9 @@ class roster {
      * Tells whether a reviewer can open the activity now, as the notification asks before it is sent.
      *
      * The lists above know the restrictions about groups and profiles. The others, such as a date or a completed
-     * activity, are asked for each person. Everybody here could open the activity once, to submit. So when a number of
-     * people cannot, and nobody can, it is closed, and the rest of a large class is not asked.
+     * activity, are asked for each person, which takes several queries. Everybody here could open the activity once, to
+     * submit, and what has changed since is most often the same for all. So when a number of people get one answer, the
+     * rest of a large class is not asked.
      *
      * @param int $userid The user id.
      * @return bool
@@ -293,8 +294,8 @@ class roster {
             return true;
         }
         if (!isset($this->opens[$userid])) {
-            if (count($this->opens) >= self::CLOSED_AFTER && !in_array(true, $this->opens, true)) {
-                return false;
+            if (count($this->opens) >= self::SAMPLE && count(array_unique($this->opens)) === 1) {
+                return reset($this->opens);
             }
             $this->opens[$userid] = \core_availability\info_module::is_user_visible($this->workshop->cm, $userid, false);
         }

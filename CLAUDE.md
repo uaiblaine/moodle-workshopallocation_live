@@ -130,7 +130,8 @@ classes/local/configuration.php      reads and writes the table; is_live()
   and other restrictions are not in it: core does not list people by them.
 - **Whoever receives can open the activity now** (`roster::can_open()`), the question `notify_reviewers` asks before it
   sends: otherwise the work is given and nobody is told. It is asked per person, and only of those about to receive, in an
-  activity or section with restrictions; after 20 people and nobody in, the activity counts as closed to all. During a
+  activity or section with restrictions; after 20 people with one answer the rest is not asked (5,000 people restricted
+  to a group took 8 to 16 s for the whole class before that), so one exception in a large class may be missed. During a
   page request the current user is somebody else, so a restriction of another plugin that reads `$USER` may answer wrong
   there; the notice asks again in the right name.
 - **A deletion at the same moment is settled by two steps**: `live_allocation::hold_submissions()` locks the rows of the
