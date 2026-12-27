@@ -281,7 +281,10 @@ final class live_allocation_test extends \advanced_testcase {
      */
     #[DataProvider('numper_provider')]
     public function test_nothing_is_given_to_who_cannot_open_it(int $numper): void {
-        $workshop = $this->create_live_workshop(['useselfassessment' => 1], ['numper' => $numper, 'atleastone' => 1, 'addselfassessment' => 1]);
+        $workshop = $this->create_live_workshop(
+            ['useselfassessment' => 1],
+            ['numper' => $numper, 'atleastone' => 1, 'addselfassessment' => 1]
+        );
         [$out, $one, $two] = $students = $this->create_students($workshop, 3);
         foreach ($students as $student) {
             $this->submit($workshop, $student);
@@ -319,7 +322,8 @@ final class live_allocation_test extends \advanced_testcase {
         if ($above) {
             $courseid = $workshop->course->id;
             $this->getDataGenerator()->create_module('subsection', ['course' => $courseid, 'section' => 0]);
-            $section = $DB->get_record('course_sections', ['course' => $courseid, 'component' => 'mod_subsection'], '*', MUST_EXIST);
+            $conditions = ['course' => $courseid, 'component' => 'mod_subsection'];
+            $section = $DB->get_record('course_sections', $conditions, '*', MUST_EXIST);
             moveto_module($workshop->cm->get_course_module_record(true), $section);
             $workshop = $this->load_workshop($workshop->id);
             $this->assertNotEquals($restricted, $workshop->cm->section);
