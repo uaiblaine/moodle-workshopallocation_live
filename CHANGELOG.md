@@ -4,7 +4,7 @@ All notable changes to this fork are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v1.4 (2026122604) - 2026-12-26
+## v1.4 (2026122604) - 2026-12-27
 
 First version of the fork, from version 1.3 (2023120300) of the original plugin.
 
