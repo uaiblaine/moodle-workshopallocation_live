@@ -19,6 +19,7 @@ namespace workshopallocation_live\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use workshopallocation_live\fixtures\live_workshop;
+use workshopallocation_live\fixtures\scripted_condition;
 use workshopallocation_live\fixtures\test_lock_factory;
 use workshopallocation_live\task\allocate;
 use workshopallocation_live\task\notify_reviewers;
@@ -29,6 +30,7 @@ global $CFG;
 require_once($CFG->dirroot . '/mod/workshop/locallib.php');
 require_once($CFG->dirroot . '/mod/workshop/allocation/random/lib.php');
 require_once(__DIR__ . '/../fixtures/live_workshop.php');
+require_once(__DIR__ . '/../fixtures/scripted_condition.php');
 require_once(__DIR__ . '/../fixtures/test_lock_factory.php');
 
 /**
@@ -226,6 +228,230 @@ final class live_allocation_test extends \advanced_testcase {
             'enrolment ended' => ['user_enrolments', 'userid', ['timeend' => 1000]],
             'suspended account' => ['user', 'id', ['suspended' => 1]],
         ];
+    }
+
+    /**
+     * Somebody who may no longer take part does not count as a reviewer, and does again when they may.
+     *
+     * @param bool $bygrouping Whether the person leaves the grouping of the activity, or loses the right to assess.
+     */
+    #[DataProvider('may_not_assess_provider')]
+    public function test_reviewers_who_may_not_assess_are_replaced(bool $bygrouping): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop([], self::PER_SUBMISSION + ['atleastone' => 0]);
+        [$author, $gone, $new] = $students = $this->create_students($workshop, 3);
+        $groupid = $this->create_group($workshop, $students);
+        $grouping = $this->getDataGenerator()->create_grouping(['courseid' => $workshop->course->id]);
+        groups_assign_grouping($grouping->id, $groupid);
+        $DB->set_field('course_modules', 'groupingid', $grouping->id, ['id' => $workshop->cm->id]);
+        rebuild_course_cache($workshop->course->id, true);
+        $this->submit_in_turn($workshop, [$author, $gone]);
+        $reviewers = fn(): array => array_column(
+            array_filter($workshop->get_allocations(), fn($row) => $row->authorid == $author->id),
+            'reviewerid'
+        );
+        $this->assertEquals([$gone->id], $reviewers());
+
+        if ($bygrouping) {
+            groups_remove_member($groupid, $gone->id);
+        } else {
+            $this->prohibit($workshop, $gone, 'mod/workshop:peerassess');
+        }
+        $this->submit_in_turn($workshop, [$new]);
+        $this->assertEqualsCanonicalizing([$gone->id, $new->id], $reviewers());
+    }
+
+    /**
+     * Data for {@see self::test_reviewers_who_may_not_assess_are_replaced()}.
+     *
+     * @return array
+     */
+    public static function may_not_assess_provider(): array {
+        return [
+            'left the grouping' => [true],
+            'lost the right to assess' => [false],
+        ];
+    }
+
+    /**
+     * Nobody receives what they cannot open now, and the others are served meanwhile.
+     *
+     * @param int $numper How the reviews are counted.
+     */
+    #[DataProvider('numper_provider')]
+    public function test_nothing_is_given_to_who_cannot_open_it(int $numper): void {
+        $workshop = $this->create_live_workshop(
+            ['useselfassessment' => 1],
+            ['numper' => $numper, 'atleastone' => 1, 'addselfassessment' => 1]
+        );
+        [$out, $one, $two] = $students = $this->create_students($workshop, 3);
+        foreach ($students as $student) {
+            $this->submit($workshop, $student);
+        }
+        $open = false;
+        scripted_condition::restrict($workshop, function (int $userid) use ($out, &$open): bool {
+            return $open || $userid != $out->id;
+        });
+        $this->run_allocations();
+        [$assesses] = $this->loads($workshop, $students);
+        $this->assertSame(0, $assesses[0]);
+        $this->assertGreaterThanOrEqual(2, min($assesses[1], $assesses[2]));
+        $this->assertCount(2, array_unique(array_merge(...array_map(
+            fn($task) => $task->get_custom_data()->reviewerids,
+            array_values(\core\task\manager::get_adhoc_tasks(notify_reviewers::class))
+        ))));
+
+        $open = true;
+        get_fast_modinfo($workshop->course->id, 0, true);
+        live_allocation::run($workshop->id, 0);
+        $this->assertGreaterThanOrEqual(2, $this->loads($workshop, $students)[0][0]);
+    }
+
+    /**
+     * A date that has not come keeps nobody out, and then nothing is asked for each person.
+     */
+    public function test_an_open_date_costs_nothing(): void {
+        global $DB;
+
+        $reads = [];
+        foreach ([4, 40] as $size) {
+            $workshop = $this->create_live_workshop();
+            $until = \availability_date\condition::get_json(\availability_date\condition::DIRECTION_UNTIL, time() + DAYSECS);
+            $availability = json_encode(\core_availability\tree::get_root_json([$until]));
+            $DB->set_field('course_modules', 'availability', $availability, ['id' => $workshop->cm->id]);
+            rebuild_course_cache($workshop->course->id, true);
+            foreach ($this->create_students($workshop, $size) as $student) {
+                $this->submit($workshop, $student);
+            }
+            $before = $DB->perf_get_reads();
+            live_allocation::run($workshop->id, 0);
+            $reads[] = $DB->perf_get_reads() - $before;
+            $this->assertCount($size, $this->allocations($workshop));
+        }
+        // A person takes several queries, and one or two of a run depend on what the test had cached.
+        $this->assertLessThan($reads[0] + 10, $reads[1]);
+    }
+
+    /**
+     * The restrictions of the section, or of the one above a subsection, close the activity as its own do.
+     *
+     * @param bool $above Whether the activity is in a subsection of the restricted section.
+     */
+    #[DataProvider('section_provider')]
+    public function test_a_closed_section_counts(bool $above): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop();
+        $restricted = (int) $workshop->cm->section;
+        if ($above) {
+            $courseid = $workshop->course->id;
+            $this->getDataGenerator()->create_module('subsection', ['course' => $courseid, 'section' => 0]);
+            $conditions = ['course' => $courseid, 'component' => 'mod_subsection'];
+            $section = $DB->get_record('course_sections', $conditions, '*', MUST_EXIST);
+            \core_courseformat\formatactions::cm($courseid)->move_end_section($workshop->cm->id, $section->id);
+            $workshop = $this->load_workshop($workshop->id);
+            $this->assertNotEquals($restricted, $workshop->cm->section);
+        }
+        foreach ($this->create_students($workshop, 2) as $student) {
+            $this->submit($workshop, $student);
+        }
+        $open = false;
+        scripted_condition::restrict($workshop, function () use (&$open): bool {
+            return $open;
+        }, $restricted);
+        live_allocation::run($workshop->id, 0);
+        $this->assertSame([], $this->allocations($workshop));
+        $open = true;
+        get_fast_modinfo($workshop->course->id, 0, true);
+        live_allocation::run($workshop->id, 0);
+        $this->assertCount(2, $this->allocations($workshop));
+    }
+
+    /**
+     * Data for {@see self::test_a_closed_section_counts()}.
+     *
+     * @return array
+     */
+    public static function section_provider(): array {
+        return [
+            'its own section' => [false],
+            'the section above' => [true],
+        ];
+    }
+
+    /**
+     * When a class gets one answer, not everybody is asked about.
+     *
+     * @param int $numper How the reviews are counted.
+     * @param bool $open Whether they can all open the activity, or none of them.
+     */
+    #[DataProvider('one_answer_provider')]
+    public function test_a_class_with_one_answer_costs_little(int $numper, bool $open): void {
+        $workshop = $this->create_live_workshop([], ['numper' => $numper]);
+        foreach ($this->create_students($workshop, 30) as $student) {
+            $this->submit($workshop, $student);
+        }
+        $asked = [];
+        scripted_condition::restrict($workshop, function (int $userid) use (&$asked, $open): bool {
+            $asked[$userid] = true;
+            return $open;
+        });
+        live_allocation::run($workshop->id, 0);
+        $this->assertCount($open ? 30 : 0, $this->allocations($workshop));
+        $this->assertGreaterThan(0, count($asked));
+        $this->assertLessThanOrEqual(20, count($asked));
+    }
+
+    /**
+     * Data for {@see self::test_a_class_with_one_answer_costs_little()}.
+     *
+     * @return array
+     */
+    public static function one_answer_provider(): array {
+        return [
+            'per submission, open' => [1, true],
+            'per submission, closed' => [1, false],
+            'per reviewer, open' => [2, true],
+            'per reviewer, closed' => [2, false],
+        ];
+    }
+
+    /**
+     * When some can open the activity and some cannot, each person is asked about.
+     */
+    public function test_a_class_with_two_answers_is_asked_one_by_one(): void {
+        $workshop = $this->create_live_workshop();
+        $students = $this->create_students($workshop, 30);
+        foreach ($students as $student) {
+            $this->submit($workshop, $student);
+        }
+        scripted_condition::restrict($workshop, fn(int $userid): bool => $userid % 2 === 0);
+        live_allocation::run($workshop->id, 0);
+        [$assesses] = $this->loads($workshop, $students);
+        $this->assertSame(array_map(fn($student) => $student->id % 2 === 0 ? 1 : 0, $students), $assesses);
+    }
+
+    /**
+     * A submission deleted while an allocation runs is given to nobody.
+     */
+    public function test_a_submission_deleted_meanwhile_is_not_allocated(): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop();
+        [$deleted, $one, $two] = $students = $this->create_students($workshop, 3);
+        foreach ($students as $student) {
+            $ids[$student->id] = $this->submit($workshop, $student);
+        }
+        // The restriction is asked after the submissions were read and before the allocations are written.
+        scripted_condition::restrict($workshop, function () use ($ids, $deleted, $DB): bool {
+            $DB->delete_records('workshop_submissions', ['id' => $ids[$deleted->id]]);
+            return true;
+        });
+        live_allocation::run($workshop->id, 0);
+        $this->assertFalse($DB->record_exists('workshop_submissions', ['id' => $ids[$deleted->id]]));
+        $this->assertFalse($DB->record_exists('workshop_assessments', ['submissionid' => $ids[$deleted->id]]));
+        $this->assertGreaterThan(0, $DB->count_records('workshop_assessments'));
     }
 
     /**

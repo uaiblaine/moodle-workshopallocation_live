@@ -39,6 +39,9 @@ class participant {
     /** @var string There is a submission to assess, and the assessment has not opened. */
     public const NOT_OPEN = 'notopen';
 
+    /** @var string The participant is in no group of the workshop, so an allocation can give them nothing. */
+    public const OUTSIDE = 'outside';
+
     /** @var string The assessment deadline has passed. */
     public const CLOSED = 'closed';
 
@@ -48,7 +51,7 @@ class participant {
     /** @var array Titles of the submissions still to assess, by assessment id, the oldest allocation first. */
     public readonly array $pending;
 
-    /** @var int How many submissions the participant has to assess and does not have yet, when it is known. */
+    /** @var int How many submissions the participant has to assess and does not have yet, when they can receive them. */
     public readonly int $missing;
 
     /** @var int When the participant last saved their submission, 0 without a submission. */
@@ -98,8 +101,11 @@ class participant {
             );
         }
         $this->pending = $pending;
-        $this->missing = $submissions ? max(0, $this->expected($settings) - $total) : 0;
-        $this->state = $settings->enabled && $workshop->latesubmissions ? $this->find_state() : self::NOTHING;
+        $live = $settings->enabled && $workshop->latesubmissions && $workshop->phase == \workshop::PHASE_ASSESSMENT;
+        $missing = $live && $submissions ? max(0, $this->expected($settings) - $total) : 0;
+        $served = !$missing || roster::serves($workshop, $userid);
+        $this->missing = $served ? $missing : 0;
+        $this->state = $live ? $this->find_state($served) : self::NOTHING;
     }
 
     /**
@@ -119,16 +125,16 @@ class participant {
     }
 
     /**
-     * Decides the state in a workshop where live allocation is enabled.
+     * Decides the state in a workshop that allocates in this phase.
      *
+     * @param bool $served Whether an allocation can give the participant what they do not have.
      * @return string One of the constants of this class.
      */
-    private function find_state(): string {
+    private function find_state(bool $served): string {
         if (
             !$this->timesaved
-            || $this->workshop->phase != \workshop::PHASE_ASSESSMENT
             || !has_capability('mod/workshop:peerassess', $this->workshop->context, $this->userid)
-            || (!$this->pending && !$this->missing)
+            || ($served && !$this->pending && !$this->missing)
         ) {
             return self::NOTHING;
         }
@@ -138,6 +144,9 @@ class participant {
             if (!$this->pending || !$this->workshop->assessing_allowed($this->userid)) {
                 return self::CLOSED;
             }
+        }
+        if (!$this->pending && !$served) {
+            return is_enrolled($this->workshop->context, $this->userid, '', true) ? self::OUTSIDE : self::NOTHING;
         }
         if (!$this->pending) {
             return self::WAITING;

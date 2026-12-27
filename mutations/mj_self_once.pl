@@ -1,2 +1,2 @@
 # MJ: Add a self-assessment on each run.
-s{if \(!isset\(\$this->roster->selfassessing\[\$userid\]\)\)}{if (true)};
+s{!isset\(\$this->roster->selfassessing\[\$userid\]\) && \$this->roster->can_open}{\$this->roster->can_open};

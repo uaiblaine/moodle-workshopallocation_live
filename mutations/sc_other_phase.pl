@@ -1,2 +1,2 @@
 # SC: Say something in every phase.
-s{\|\| \$this->workshop->phase != \\workshop::PHASE_ASSESSMENT}{};
+s{ && \$workshop->phase == \\workshop::PHASE_ASSESSMENT}{};

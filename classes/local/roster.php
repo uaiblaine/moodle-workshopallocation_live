@@ -27,6 +27,9 @@ namespace workshopallocation_live\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class roster {
+    /** @var int After how many people with the same answer the activity counts as open, or closed, to the rest. */
+    private const SAMPLE = 20;
+
     /** @var array Submission id by author id, one submission per author. */
     public array $submissions = [];
 
@@ -41,7 +44,7 @@ class roster {
 
     /**
      * @var array The reviewers of each author, reviewer ids as keys, by author id. Self-assessments excluded, and
-     *      reviewers who left before they assessed: nobody would ever assess that submission.
+     *      reviewers who may no longer assess and had not done it: nobody would ever assess that submission.
      */
     public array $assessedby = [];
 
@@ -50,6 +53,12 @@ class roster {
 
     /** @var array|null Group ids by user id, null when the workshop does not use groups. */
     public ?array $groupsof = null;
+
+    /** @var array Whether each person asked about can open the activity now, by user id. */
+    private array $opens = [];
+
+    /** @var bool|null Whether an access restriction may keep somebody out now, null until it is asked. */
+    private ?bool $restricted = null;
 
     /**
      * Reads the submissions and the current allocations.
@@ -93,7 +102,8 @@ class roster {
     }
 
     /**
-     * Lists the allocations of people who can no longer assess: they left the course, or their account is suspended.
+     * Lists the allocations of people who may no longer assess: they left the course or the grouping of the activity,
+     * lost the right to assess, or their account is suspended.
      *
      * What they already assessed stays.
      *
@@ -102,15 +112,20 @@ class roster {
     private function reviewers_who_left(): array {
         global $DB;
 
-        [$enrolled, $params] = get_enrolled_sql($this->workshop->context, '', 0, true);
+        $where = '';
+        $params = ['reviewedid' => $this->workshop->id];
+        $able = self::taking_part($this->workshop, 'mod/workshop:peerassess');
+        if ($able) {
+            // Not a join: PostgreSQL then guesses few people, and compares each reviewer with the whole class.
+            $where = "AND a.reviewerid NOT IN (SELECT u.id FROM {user} u $able->joins WHERE $able->wheres)";
+            $params += $able->params;
+        }
         $records = $DB->get_recordset_sql(
             "SELECT a.reviewerid, s.authorid
                FROM {workshop_submissions} s
                JOIN {workshop_assessments} a ON a.submissionid = s.id
-               JOIN {user} u ON u.id = a.reviewerid
-              WHERE s.workshopid = :workshopid AND s.example = 0 AND a.grade IS NULL
-                    AND (u.suspended = 1 OR u.id NOT IN ($enrolled))",
-            $params + ['workshopid' => $this->workshop->id]
+              WHERE s.workshopid = :reviewedid AND s.example = 0 AND a.grade IS NULL $where",
+            $params
         );
         $left = [];
         foreach ($records as $record) {
@@ -174,44 +189,139 @@ class roster {
     /**
      * Lists the participants who have submitted and hold a capability.
      *
-     * The conditions are those of \workshop::get_users_with_capability(): an active enrolment, membership of the
-     * grouping of the workshop when it has one, and its access restrictions. A suspended account is left out too,
-     * since nobody can use it to assess.
-     *
      * @param string $capability The capability.
      * @return array User ids as keys.
      */
     private function submitters_with_capability(string $capability): array {
         global $DB;
 
-        $enrolled = get_enrolled_with_capabilities_join($this->workshop->context, '', $capability, 0, true);
-        if ($enrolled->cannotmatchanyrows) {
+        $able = self::taking_part($this->workshop, $capability);
+        if (!$able) {
             return [];
-        }
-        $joins = $enrolled->joins;
-        $wheres = "$enrolled->wheres AND u.suspended = 0";
-        $params = $enrolled->params + ['workshopid' => $this->workshop->id];
-        if ($this->workshop->cm->groupingid) {
-            $wheres .= ' AND EXISTS (SELECT 1
-                                       FROM {groupings_groups} gg
-                                       JOIN {groups_members} gm ON gm.groupid = gg.groupid
-                                      WHERE gg.groupingid = :groupingid AND gm.userid = u.id)';
-            $params['groupingid'] = $this->workshop->cm->groupingid;
-        }
-        [$restriction, $restrictionparams] = (new \core_availability\info_module($this->workshop->cm))->get_user_list_sql(false);
-        if ($restriction) {
-            $joins .= " JOIN ($restriction) restricted ON restricted.id = u.id";
-            $params += $restrictionparams;
         }
         $ids = $DB->get_fieldset_sql(
             "SELECT DISTINCT u.id
                FROM {user} u
-               JOIN {workshop_submissions} ws ON ws.authorid = u.id AND ws.workshopid = :workshopid AND ws.example = 0
-                    $joins
-              WHERE $wheres",
-            $params
+               JOIN {workshop_submissions} ws ON ws.authorid = u.id AND ws.workshopid = :submittedid AND ws.example = 0
+                    $able->joins
+              WHERE $able->wheres",
+            $able->params + ['submittedid' => $this->workshop->id]
         );
         return array_fill_keys($ids, true);
+    }
+
+    /**
+     * Builds the condition for a person to take part in a workshop with a capability.
+     *
+     * It is that of \workshop::get_users_with_capability(): an active enrolment, membership of the grouping of the
+     * workshop when it has one, and its access restrictions. A suspended account is left out too, since nobody can use
+     * it to assess.
+     *
+     * @param \workshop $workshop The workshop.
+     * @param string $capability The capability.
+     * @return \core\dml\sql_join|null Joins and conditions on {user} u, null when nobody can.
+     */
+    private static function taking_part(\workshop $workshop, string $capability): ?\core\dml\sql_join {
+        $enrolled = get_enrolled_with_capabilities_join($workshop->context, '', $capability, 0, true);
+        if ($enrolled->cannotmatchanyrows) {
+            return null;
+        }
+        $joins = $enrolled->joins;
+        $wheres = "$enrolled->wheres AND u.suspended = 0";
+        $params = $enrolled->params;
+        if ($workshop->cm->groupingid) {
+            $wheres .= ' AND EXISTS (SELECT 1
+                                       FROM {groupings_groups} gg
+                                       JOIN {groups_members} gm ON gm.groupid = gg.groupid
+                                      WHERE gg.groupingid = :groupingid AND gm.userid = u.id)';
+            $params['groupingid'] = $workshop->cm->groupingid;
+        }
+        [$restriction, $restrictionparams] = (new \core_availability\info_module($workshop->cm))->get_user_list_sql(false);
+        if ($restriction) {
+            $joins .= " JOIN ($restriction) restricted ON restricted.id = u.id";
+            $params += $restrictionparams;
+        }
+        return new \core\dml\sql_join($joins, $wheres, $params);
+    }
+
+    /**
+     * Tells whether an allocation can give something to a participant who submitted.
+     *
+     * In a workshop with groups, somebody in none of them is paired with nobody.
+     *
+     * @param \workshop $workshop The workshop.
+     * @param int $userid The user id.
+     * @return bool
+     */
+    public static function serves(\workshop $workshop, int $userid): bool {
+        global $DB;
+
+        $able = self::taking_part($workshop, 'mod/workshop:peerassess');
+        if (
+            !$able || !$DB->record_exists_sql(
+                "SELECT u.id FROM {user} u $able->joins WHERE $able->wheres AND u.id = :servedid",
+                $able->params + ['servedid' => $userid]
+            )
+        ) {
+            return false;
+        }
+        // Whoever is in a group of the grouping is in a group.
+        return $workshop->cm->groupingid
+            || groups_get_activity_groupmode($workshop->cm, $workshop->course) == NOGROUPS
+            || $DB->record_exists_sql(
+                "SELECT gm.id
+                   FROM {groups_members} gm
+                   JOIN {groups} g ON g.id = gm.groupid
+                  WHERE g.courseid = :courseid AND gm.userid = :userid",
+                ['courseid' => $workshop->course->id, 'userid' => $userid]
+            );
+    }
+
+    /**
+     * Tells whether a reviewer can open the activity now, as the notification asks before it is sent.
+     *
+     * The lists above know the restrictions about groups and profiles. The others, such as a date or a completed
+     * activity, are asked for each person, which takes several queries. Everybody here could open the activity once, to
+     * submit, and what has changed since is most often the same for all. So when a number of people get one answer, the
+     * rest of a large class is not asked.
+     *
+     * @param int $userid The user id.
+     * @return bool
+     */
+    public function can_open(int $userid): bool {
+        $this->restricted ??= $this->is_restricted();
+        if (!$this->restricted) {
+            return true;
+        }
+        if (!isset($this->opens[$userid])) {
+            if (count($this->opens) >= self::SAMPLE && count(array_unique($this->opens)) === 1) {
+                return reset($this->opens);
+            }
+            $this->opens[$userid] = \core_availability\info_module::is_user_visible($this->workshop->cm, $userid, false);
+        }
+        return $this->opens[$userid];
+    }
+
+    /**
+     * Tells whether an access restriction of the activity, or of a section it is in, may keep somebody out now.
+     *
+     * A date that has not passed keeps nobody out, and core says so without asking about anybody. A hidden section hides
+     * its activities, and {@see configuration::is_live()} leaves those out.
+     *
+     * @return bool
+     */
+    private function is_restricted(): bool {
+        if (!(new \core_availability\info_module($this->workshop->cm))->is_available_for_all()) {
+            return true;
+        }
+        $section = $this->workshop->cm->get_section_info();
+        while ($section) {
+            if (!(new \core_availability\info_section($section))->is_available_for_all()) {
+                return true;
+            }
+            $section = $section->get_component_instance()?->get_parent_section();
+        }
+        return false;
     }
 
     /**

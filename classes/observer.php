@@ -21,7 +21,7 @@ use workshopallocation_live\task\allocate;
 /**
  * Event observers.
  *
- * They only queue a task. The allocation never runs inside the request that saves a submission: its author must
+ * They queue a task. The allocation never runs inside the request that saves a submission: its author must
  * neither wait for it nor see it fail.
  *
  * @package    workshopallocation_live
@@ -41,9 +41,14 @@ class observer {
     /**
      * A submission was deleted, and those who had to assess it lost their work.
      *
+     * An allocation that ran at the same moment may have given it to somebody after core deleted its assessments.
+     *
      * @param \mod_workshop\event\submission_deleted $event The event.
      */
     public static function submission_deleted(\mod_workshop\event\submission_deleted $event): void {
+        global $DB;
+
+        $DB->delete_records('workshop_assessments', ['submissionid' => $event->objectid]);
         self::queue($event);
     }
 

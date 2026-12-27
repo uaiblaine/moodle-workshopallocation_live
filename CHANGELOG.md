@@ -4,14 +4,15 @@ All notable changes to this fork are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## v1.4 (2026122603) - 2026-12-26
+## v1.4 (2026122604) - 2026-12-27
 
 First version of the fork, from version 1.3 (2023120300) of the original plugin.
 
 ### Added
 
 - Support for Moodle 5.3, which is now the only version supported.
-- After submitting, participants see on the same page what to assess, or why there is nothing yet. A theme can style
+- After submitting, participants see on the same page what to assess, or why there is nothing yet, such as being in no
+  group of the activity. A theme can style
   each part of that panel by its name (`data-region`) and by the state of the panel (`data-state`).
 - Participants are notified when they receive something to assess.
 - The allocation also runs when the settings are saved, when the assessment phase starts, when a submission is
@@ -33,7 +34,7 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
 - New workshops count the reviews per reviewer. So do, from this update on, the workshops set up with the original
   plugin, which counted per submission unless the teacher changed it. What was already allocated stays.
 - Nothing is allocated after the assessment deadline, while the activity or its course is hidden, or once late
-  submissions are turned off.
+  submissions are turned off. Nobody receives what an access restriction, such as a date, keeps them from opening.
 - When the workshop does not accept late submissions, the page says what to enable, and shows the link to the
   workshop settings only to people who can change them.
 
@@ -48,7 +49,8 @@ First version of the fork, from version 1.3 (2023120300) of the original plugin.
   allocation, and with a grouping the participant saw an error page.
 - A participant who saved twice at the same moment got two submissions, and from then on the allocation failed
   for the others too. The older submission counts now.
-- A submission whose reviewer left the course before assessing it counted as reviewed, and never got another one.
+- A submission whose reviewer left the course or the grouping, or lost the right to assess, before assessing it counted
+  as reviewed, and never got another one.
 - Self-assessments were still added after the workshop stopped using self-assessment, and counted as one of the
   reviews.
 - A number of reviews outside the menu was stored as empty, and every later submission failed.

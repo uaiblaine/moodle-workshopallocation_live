@@ -42,6 +42,9 @@ require_once(__DIR__ . '/fixtures/live_workshop.php');
 final class observer_test extends \advanced_testcase {
     use live_workshop;
 
+    /** @var array The submissions a late assessment was written for. */
+    private static array $late = [];
+
     #[\Override]
     protected function setUp(): void {
         parent::setUp();
@@ -195,5 +198,50 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame([], $this->queued());
         $transaction->allow_commit();
         $this->assertSame([(int) $workshop->id], $this->queued());
+    }
+
+    /**
+     * What an allocation gave of a submission while it was being deleted goes with it.
+     */
+    public function test_nothing_is_left_of_a_deleted_submission(): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop();
+        [$one, $two] = $this->create_students($workshop, 2);
+        $id = $this->submit($workshop, $one);
+        $kept = $this->submit($workshop, $two);
+        $this->run_allocations();
+        $this->assertTrue($DB->record_exists('workshop_assessments', ['submissionid' => $kept]));
+
+        // Core has deleted the assessments and then the submission. This one was written in between.
+        $observers = [[
+            'eventname' => '\mod_workshop\event\submission_deleted',
+            'callback' => '\workshopallocation_live\observer_test::write_a_late_assessment',
+            'priority' => 100,
+            'internal' => false,
+        ], [
+            'eventname' => '\mod_workshop\event\submission_deleted',
+            'callback' => '\workshopallocation_live\observer::submission_deleted',
+            'internal' => false,
+        ]];
+        \core\event\manager::phpunit_replace_observers($observers);
+        $workshop->delete_submission($workshop->get_submission_by_id($id));
+        $this->assertSame([$id], self::$late);
+        $this->assertFalse($DB->record_exists('workshop_assessments', ['submissionid' => $id]));
+        $this->assertTrue($DB->record_exists('workshop_assessments', ['submissionid' => $kept]));
+    }
+
+    /**
+     * Writes an assessment of a submission that has just been deleted, as an allocation of another process may.
+     *
+     * @param \mod_workshop\event\submission_deleted $event The event.
+     */
+    public static function write_a_late_assessment(\mod_workshop\event\submission_deleted $event): void {
+        global $DB;
+
+        $DB->insert_record('workshop_assessments', (object) [
+            'submissionid' => $event->objectid, 'reviewerid' => $event->relateduserid, 'weight' => 1, 'timecreated' => time(),
+        ]);
+        self::$late[] = (int) $event->objectid;
     }
 }

@@ -70,7 +70,8 @@ What participants see:
 
 - After saving their work they stay on the page of their submission, which looks for something to assess and
   shows the result: the submission to assess with a button, that there is nothing yet, that the assessment has
-  not opened, or that its deadline has passed.
+  not opened, or that its deadline has passed. In an activity with groups, somebody in none of them is told that a
+  teacher has to add them to one.
 
   ![The same page for the first participant to submit: there is nothing to assess yet, and a notification will come](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/02-nothing-yet.png)
 
@@ -79,6 +80,8 @@ What participants see:
 
   ![The notifications menu of a participant, with one notification for a workshop with two submissions to assess and one that names the submission of another workshop](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/03-notification.png)
 
+- In the Moodle app, participants submit and assess inside the activity, which lists what they have to assess once it
+  is refreshed, and they receive the same notifications. The panel is on the web pages only.
 - Only participants who have already submitted receive something to assess. The first one waits for the second.
 - When there are several to assess, the panel says how many there are and how many are still to come.
 
@@ -91,10 +94,11 @@ When the allocation runs:
 - every 15 minutes, for changes nothing else reports: groups, enrolments, access restrictions, a deadline that
   was extended, an activity that was shown again. Finished courses are left out.
 
-The plugin never removes an allocation. When a reviewer leaves the course, or their account is suspended, before
-assessing, the submission counts as one without that reviewer, and may receive another. What was already assessed
-stays. Nothing is allocated after the assessment deadline, nor while the
-activity or its course is hidden.
+The plugin never removes an allocation. When a reviewer leaves the course or the grouping of the activity, loses the
+right to assess, or their account is suspended, before assessing, the submission counts as one without that reviewer,
+and may receive another. What was already assessed stays. Nothing is allocated after the assessment deadline, nor
+while the activity or its course is hidden, and nobody receives anything while an access restriction, such as a date,
+keeps them out of the activity.
 
 A teacher can still allocate by hand or at random, with two things to know. If you remove an allocation by hand,
 the next run may give the same submission to the same participant again. And core's own methods do not wait for
@@ -104,8 +108,9 @@ not enable the scheduled allocation together with this one.
 **Before you close the assessment phase, check the last submissions and
 complete them with "Manual allocation".**
 
-For large courses: with 5,000 participants and three reviews each, one more submission takes about 0.05 seconds
-of processing, and the allocation of the whole class at once about half a second. The allocations of one workshop
+For large courses: with 5,000 participants and three reviews each, on a server of 4 virtual CPUs that also runs the
+database, one more submission takes 0.1 to 0.4 seconds of processing, and the allocation of the whole class at once
+less than a second, on PostgreSQL and on MariaDB, with groups and access restrictions too. The allocations of one workshop
 take turns through the database, so the plugin can be used on several web servers.
 
 
@@ -141,7 +146,8 @@ Troubleshooting
 1. The workshop is not in the assessment phase, its assessment deadline has passed, or it is hidden.
 2. Only one participant has submitted so far.
 3. The workshop was restored or duplicated, and live allocation is not enabled in the copy.
-4. With separate groups, nobody else in the participant's group has submitted, or the participant is in no group.
+4. With separate groups, nobody else in the participant's group has submitted. With groups or a grouping, the
+   participant is in no group of the activity; their own page says so.
 5. The reviews are counted per submission, every submission has its reviewers, and "Give everyone something to
    assess" was turned off.
 6. Cron is not running. The page of the submission still allocates, but the notifications, and the allocation for

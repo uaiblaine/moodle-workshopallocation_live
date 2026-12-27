@@ -81,7 +81,7 @@ class matcher {
         }
         if ($this->settings->addselfassessment) {
             foreach (array_keys(array_intersect_key($this->roster->authors, $this->roster->reviewers)) as $userid) {
-                if (!isset($this->roster->selfassessing[$userid])) {
+                if (!isset($this->roster->selfassessing[$userid]) && $this->roster->can_open($userid)) {
                     $this->new[] = [$userid, $userid];
                 }
             }
@@ -128,7 +128,11 @@ class matcher {
     private function share_reviews(): void {
         $perreviewer = $this->counts_per_reviewer();
         $seekers = array_keys($perreviewer ? $this->roster->reviewers : $this->roster->authors);
-        $seekers = array_filter($seekers, fn($userid) => $this->is_short($userid, $this->settings->numofreviews));
+        $seekers = array_filter(
+            $seekers,
+            fn($userid) => $this->is_short($userid, $this->settings->numofreviews)
+                && (!$perreviewer || $this->roster->can_open($userid))
+        );
         if (!$seekers) {
             return;
         }
@@ -147,7 +151,10 @@ class matcher {
      * Gives a submission to each participant who has none to assess.
      */
     private function give_everyone_work(): void {
-        $idle = array_filter(array_keys($this->roster->reviewers), fn($userid) => $this->lacks_work($userid));
+        $idle = array_filter(
+            array_keys($this->roster->reviewers),
+            fn($userid) => $this->lacks_work($userid) && $this->roster->can_open($userid)
+        );
         if (!$idle) {
             return;
         }
@@ -186,6 +193,10 @@ class matcher {
         $picked = null;
         foreach ($this->groups_to_search($pool, $userid) as $groups) {
             $picked = $pool->pick($groups, $excluded);
+            while ($picked !== null && !$isreviewer && !$this->roster->can_open($picked)) {
+                $pool->remove($picked);
+                $picked = $pool->pick($groups, $excluded);
+            }
             if ($picked !== null) {
                 break;
             }

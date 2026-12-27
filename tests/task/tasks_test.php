@@ -17,8 +17,8 @@
 namespace workshopallocation_live\task;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use workshopallocation_live\fixtures\current_user_condition;
 use workshopallocation_live\fixtures\live_workshop;
+use workshopallocation_live\fixtures\scripted_condition;
 use workshopallocation_live\fixtures\test_lock_factory;
 use workshopallocation_live\local\configuration;
 
@@ -27,8 +27,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/mod/workshop/locallib.php');
 require_once($CFG->dirroot . '/mod/workshop/allocation/random/lib.php');
-require_once(__DIR__ . '/../fixtures/current_user_condition.php');
 require_once(__DIR__ . '/../fixtures/live_workshop.php');
+require_once(__DIR__ . '/../fixtures/scripted_condition.php');
 require_once(__DIR__ . '/../fixtures/test_lock_factory.php');
 
 /**
@@ -283,17 +283,19 @@ final class tasks_test extends \advanced_testcase {
      * What each person may open is asked in their own name, and nobody stays as the current user.
      */
     public function test_each_person_is_checked_as_themselves(): void {
-        global $DB, $USER;
+        global $USER;
 
-        current_user_condition::install();
         $workshop = $this->create_live_workshop();
         $students = $this->create_students($workshop, 3);
         foreach ($students as $student) {
             $this->submit($workshop, $student);
         }
         $this->run_allocations();
-        $DB->set_field('course_modules', 'availability', current_user_condition::json(), ['id' => $workshop->cm->id]);
-        rebuild_course_cache($workshop->course->id, true);
+        // An access restriction of another plugin may look at the current user, not at the one it is asked about.
+        scripted_condition::restrict($workshop, function (int $userid): bool {
+            global $USER;
+            return $USER->id == $userid;
+        });
         $this->assertFalse(\core_availability\info_module::is_user_visible($workshop->cm->id, $students[0]->id));
 
         [$task] = array_values(\core\task\manager::get_adhoc_tasks(notify_reviewers::class));

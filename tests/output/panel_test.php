@@ -128,6 +128,69 @@ final class panel_test extends \advanced_testcase {
     }
 
     /**
+     * Somebody nobody can be paired with is told what is missing, and not to wait.
+     *
+     * @param array $fields Fields of the workshop module.
+     * @param bool $grouping Whether the activity is for the groups of a grouping.
+     */
+    #[DataProvider('outside_provider')]
+    public function test_people_outside_the_groups_are_told_so(array $fields, bool $grouping): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop($fields);
+        [$inside, $outside] = $this->create_students($workshop, 2);
+        $groupid = $this->create_group($workshop, [$inside]);
+        if ($grouping) {
+            $id = $this->getDataGenerator()->create_grouping(['courseid' => $workshop->course->id])->id;
+            groups_assign_grouping($id, $groupid);
+            $DB->set_field('course_modules', 'groupingid', $id, ['id' => $workshop->cm->id]);
+            rebuild_course_cache($workshop->course->id, true);
+            $this->create_group($workshop, [$outside]);
+        }
+        $this->submit_in_turn($workshop, [$inside, $outside]);
+        $workshop = $this->load_workshop($workshop->id);
+
+        $this->assertSame(participant::WAITING, (new participant($workshop, $inside->id))->state);
+        $this->assertSame(participant::OUTSIDE, (new participant($workshop, $outside->id))->state);
+        [$html] = $this->page($workshop, $outside);
+        $this->assertStringContainsString('data-state="outside"', $html);
+        $this->assertStringContainsString(get_string('titleoutside', 'workshopallocation_live'), $html);
+        $this->assertStringNotContainsString(get_string('textwaiting', 'workshopallocation_live'), $html);
+
+        $this->getDataGenerator()->create_group_member(['groupid' => $groupid, 'userid' => $outside->id]);
+        $this->assertSame(participant::WAITING, (new participant($workshop, $outside->id))->state);
+    }
+
+    /**
+     * Data for {@see self::test_people_outside_the_groups_are_told_so()}.
+     *
+     * @return array
+     */
+    public static function outside_provider(): array {
+        return [
+            'separate groups' => [['groupmode' => SEPARATEGROUPS], false],
+            'visible groups' => [['groupmode' => VISIBLEGROUPS], false],
+            'a grouping without group mode' => [[], true],
+        ];
+    }
+
+    /**
+     * Somebody who left the course is told nothing, even where guests may enter.
+     */
+    public function test_people_who_left_are_told_nothing(): void {
+        global $DB;
+
+        $workshop = $this->create_live_workshop();
+        $student = $this->create_students($workshop, 1)[0];
+        $this->submit($workshop, $student);
+        $this->assertSame(participant::WAITING, (new participant($workshop, $student->id))->state);
+        $DB->set_field('user_enrolments', 'status', ENROL_USER_SUSPENDED, ['userid' => $student->id]);
+        $this->setUser($student);
+        $this->assertTrue(has_capability('mod/workshop:peerassess', $workshop->context, $student->id));
+        $this->assertSame(participant::NOTHING, (new participant($workshop, $student->id))->state);
+    }
+
+    /**
      * The example submissions come first when the workshop asks for them.
      */
     public function test_examples_come_first(): void {

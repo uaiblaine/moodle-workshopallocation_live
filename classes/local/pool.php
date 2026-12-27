@@ -103,6 +103,21 @@ class pool {
     }
 
     /**
+     * Takes somebody out, so that nobody finds them again.
+     *
+     * @param int $id The person.
+     */
+    public function remove(int $id): void {
+        foreach ($this->groupsof[$id] as $group) {
+            $this->total[$group] -= $this->load[$id];
+            if (--$this->size[$group] === 0) {
+                unset($this->size[$group]);
+            }
+        }
+        unset($this->load[$id]);
+    }
+
+    /**
      * Finds the least loaded person of a group.
      *
      * @param int $group The group id.
@@ -119,7 +134,7 @@ class pool {
             $found = null;
             while ($found === null && $this->stacks[$group][$load]) {
                 $id = array_pop($this->stacks[$group][$load]);
-                if ($this->load[$id] !== $load) {
+                if (($this->load[$id] ?? null) !== $load) {
                     continue;
                 }
                 $aside[] = $id;
