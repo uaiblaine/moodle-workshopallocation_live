@@ -80,6 +80,8 @@ What participants see:
 
   ![The notifications menu of a participant, with one notification for a workshop with two submissions to assess and one that names the submission of another workshop](https://raw.githubusercontent.com/uaiblaine/moodle-workshopallocation_live/HEAD/docs/screenshots/camp/03-notification.png)
 
+- In the Moodle app, participants submit and assess inside the activity, which lists what they have to assess once it
+  is refreshed, and they receive the same notifications. The panel is on the web pages only.
 - Only participants who have already submitted receive something to assess. The first one waits for the second.
 - When there are several to assess, the panel says how many there are and how many are still to come.
 
