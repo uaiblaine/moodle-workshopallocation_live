@@ -106,8 +106,9 @@ not enable the scheduled allocation together with this one.
 **Before you close the assessment phase, check the last submissions and
 complete them with "Manual allocation".**
 
-For large courses: with 5,000 participants and three reviews each, one more submission takes about 0.05 seconds
-of processing, and the allocation of the whole class at once about half a second. The allocations of one workshop
+For large courses: with 5,000 participants and three reviews each, on a server of 4 virtual CPUs that also runs the
+database, one more submission takes 0.1 to 0.4 seconds of processing, and the allocation of the whole class at once
+less than a second, on PostgreSQL and on MariaDB, with groups and access restrictions too. The allocations of one workshop
 take turns through the database, so the plugin can be used on several web servers.
 
 
